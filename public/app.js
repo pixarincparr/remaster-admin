@@ -4,6 +4,7 @@
 const $ = (s, c = document) => c.querySelector(s);
 const $$ = (s, c = document) => [...c.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const baseName = p => String(p || '').replace(/\\/g, '/').split('/').pop().trim();
 
 let films = [];
 let currentFile = null;
@@ -52,15 +53,15 @@ async function loadMeta() {
 // ── Вкладки ───────────────────────────────────────────────────────────────
 function showTab(tab) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  const filmsPane = $('#pane-films');
+  const newsPane  = $('#pane-news');
   if (tab === 'news') {
-    $('#editor-empty').hidden = true;
-    $('#film-form').hidden = true;
-    $('#news-section').hidden = false;
+    filmsPane.style.display = 'none';
+    newsPane.style.display  = 'block';
     if (!newsLoaded) { loadNews(); newsLoaded = true; }
   } else {
-    $('#news-section').hidden = true;
-    if (currentData) { $('#film-form').hidden = false; $('#editor-empty').hidden = true; }
-    else { $('#film-form').hidden = true; $('#editor-empty').hidden = false; }
+    newsPane.style.display  = 'none';
+    filmsPane.style.display = 'block';
   }
 }
 
@@ -128,10 +129,9 @@ async function openFilm(file) {
     currentFile = r.file;
     currentData = r.data;
     fillForm(currentData);
+    showTab('films');
     $('#editor-empty').hidden = true;
     $('#film-form').hidden = false;
-    $('#news-section').hidden = true;
-    $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === 'films'));
     $('#form-title').textContent = `Редактирование: ${currentData.titleRu || currentData.id || file}`;
     $('#form-error').hidden = true;
     renderFilmList();
@@ -143,12 +143,14 @@ async function openFilm(file) {
 function fillForm(d) {
   const form = $('#film-form');
 
-  ['id','title','titleRu','year','description','poster','rutracker','nnmclub'].forEach(k => {
+  ['id','title','titleRu','year','description','rutracker','nnmclub'].forEach(k => {
     const el = form.elements[k];
     if (el) el.value = d[k] ?? '';
   });
 
-  // quality — select
+  const posterEl = form.elements['poster'];
+  if (posterEl) posterEl.value = d.poster ? baseName(d.poster) : '';
+
   const qEl = form.elements['quality'];
   if (qEl) {
     const val = d.quality ?? '';
@@ -166,7 +168,7 @@ function fillForm(d) {
   });
 
   const sc = form.elements['screenshots'];
-  if (sc) sc.value = Array.isArray(d.screenshots) ? d.screenshots.join('\n') : '';
+  if (sc) sc.value = Array.isArray(d.screenshots) ? d.screenshots.map(baseName).join('\n') : '';
 
   const rm = form.elements['remaster'];
   if (rm) rm.checked = Boolean(d.remaster);
@@ -177,7 +179,6 @@ function fillForm(d) {
     if (el) el.value = v[k] ?? '';
   });
 
-  // запоминаем исходный формат аудио (массив/объект)
   form._audioWasArray = Array.isArray(d.audio?.[0]);
   renderAudio(d.audio || []);
 }
@@ -224,10 +225,13 @@ function collectForm() {
   const form = $('#film-form');
   const d = JSON.parse(JSON.stringify(currentData || {}));
 
-  ['id','title','titleRu','year','description','poster','rutracker','nnmclub'].forEach(k => {
+  ['id','title','titleRu','year','description','rutracker','nnmclub'].forEach(k => {
     const el = form.elements[k];
     if (el) d[k] = el.value.trim();
   });
+
+  const posterEl = form.elements['poster'];
+  if (posterEl) d.poster = baseName(posterEl.value);
 
   const qEl = form.elements['quality'];
   if (qEl) d.quality = qEl.value;
@@ -238,7 +242,7 @@ function collectForm() {
   });
 
   const sc = form.elements['screenshots'];
-  if (sc) d.screenshots = sc.value.split('\n').map(s => s.trim()).filter(Boolean);
+  if (sc) d.screenshots = sc.value.split('\n').map(s => baseName(s)).filter(Boolean);
 
   const rm = form.elements['remaster'];
   if (rm) d.remaster = rm.checked;
@@ -249,7 +253,6 @@ function collectForm() {
     if (el) d.video[k] = el.value.trim();
   });
 
-  // audio — сохраняем в том же формате, что был у карточки
   const rows = $$('#audio-list .audio-item');
   const wasArray = form._audioWasArray === true;
   d.audio = rows.map(row => {
