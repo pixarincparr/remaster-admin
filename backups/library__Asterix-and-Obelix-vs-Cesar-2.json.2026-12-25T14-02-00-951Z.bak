@@ -1,0 +1,69 @@
+{
+  "id": "Asterix-and-Obelix-vs-Cesar-2",
+  "title": "Asterix et Obelix contre Cesar",
+  "titleRu": "Астерикс и Обеликс против Цезаря",
+  "year": "1999",
+  "quality": "UHD 2160p",
+  "remaster": true,
+  "country": [
+    "Германия",
+    "Франция",
+    "Италия"
+  ],
+  "genres": [
+    "Фэнтези",
+    "Комедия",
+    "Приключения",
+    "Семейный"
+  ],
+  "director": [
+    "Клод Зиди"
+  ],
+  "actors": [
+    "Кристиан Клавье",
+    "Жерар Депардье",
+    "Роберто Бениньи",
+    "Мишель Галабрю",
+    "Клод Пьеплю",
+    "Даниэль Прево",
+    "Пьер Пальмад",
+    "Летиция Каста",
+    "Ариель Домбаль",
+    "Сим"
+  ],
+  "description": "В 50-м году до нашей эры римский император Юлий Цезарь покорил Галлию. Только жители одной маленькой деревеньки отказались платить налоги римлянам, ведь у них есть волшебный напиток, с помощью которого они с лёгкостью могут дать отпор римским легионам. А однажды неразлучные друзья Астерикс и Обеликс и вовсе бросают вызов самому Цезарю.",
+  "poster": "Asterix-And-Obelix-Vs-Cesar-Poster.webp",
+  "screenshots": [
+    "Asterix-And-Obelix-Vs-Cesar-1.webp",
+    "Asterix-And-Obelix-Vs-Cesar-2.webp",
+    "Asterix-And-Obelix-Vs-Cesar-3.webp",
+    "Asterix-And-Obelix-Vs-Cesar-4.webp"
+  ],
+  "rutracker": "https://rutracker.org/forum/viewtopic.php?t=6618101",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1751661",
+  "video": {
+    "resolution": "3840x1648",
+    "codec": "H.265 HEVC",
+    "colorSpace": "BT.709",
+    "hdr": "SDR",
+    "bitrate": "12 Mbps"
+  },
+  "audio": [
+    {
+      "codec": "DTS",
+      "bitrate": 754,
+      "channels": 6,
+      "dubType": "Полный дубляж",
+      "dubStudio": "Нева-1",
+      "language": "Russian"
+    },
+    {
+      "codec": "DTS",
+      "bitrate": 1510,
+      "channels": 6,
+      "dubType": "Оригинал",
+      "dubStudio": "",
+      "language": "French"
+    }
+  ]
+}

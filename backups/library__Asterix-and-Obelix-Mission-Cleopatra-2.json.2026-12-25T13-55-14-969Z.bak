@@ -1,0 +1,67 @@
+{
+  "id": "Asterix-and-Obelix-Mission-Cleopatra-2",
+  "title": "Astérix & Obélix: Mission Cléopâtre",
+  "titleRu": "Астерикс и Обеликс: Миссия Клеопатра",
+  "year": "2002",
+  "remaster": true,
+  "country": [
+    "Германия",
+    "Франция",
+    "Италия"
+  ],
+  "genres": [
+    "Фэнтези",
+    "Комедия",
+    "Приключения"
+  ],
+  "director": [
+    "Ален Шаба"
+  ],
+  "actors": [
+    "Жерар Депардье",
+    "Кристиан Клавье",
+    "Джамель Деббуз",
+    "Моника Беллуччи",
+    "Ален Шаба",
+    "Клод Риш",
+    "Эдуард Баэр",
+    "Дьедонне Мбала Мбала",
+    "Мусс Диуф"
+  ],
+  "description": "Царица Египта Клеопатра заключает пари с римским императором Юлием Цезарем о том, что её подданные смогут всего за три месяца построить для него грандиозный дворец. Великой чести руководить строительством удостоен архитектор Нумеробис, которого в случае неудачи бросят на растерзание крокодилам. Понимая, что в такие краткие сроки ему не уложиться, Нумеробис вызывает на помощь своего старого друга друида Панорамикса с зельем, дарующим сверхъестественную силу. А весёлые и находчивые друзья Астерикс и Обеликс сопровождают старца в Египет, чтобы помешать проискам Цезаря, не желающего проигрывать Клеопатре.",
+  "poster": "Asterix-And-Obelix-Mission-Cleopatra-Poster.webp",
+  "screenshots": [
+    "Asterix-And-Obelix-Mission-Cleopatra-1.webp",
+    "Asterix-And-Obelix-Mission-Cleopatra-2.webp",
+    "Asterix-And-Obelix-Mission-Cleopatra-3.webp",
+    "Asterix-And-Obelix-Mission-Cleopatra-4.webp"
+  ],
+  "video": {
+    "resolution": "3840x1648",
+    "codec": "H.265 HEVC",
+    "bitrate": "12 Mbps",
+    "colorSpace": "BT.709",
+    "hdr": ""
+  },
+  "audio": [
+    [
+      "DTS",
+      754,
+      6,
+      "Dub",
+      "1",
+      ""
+    ],
+    [
+      "DTS",
+      1510,
+      6,
+      "Original",
+      "1",
+      ""
+    ]
+  ],
+  "rutracker": "https://rutracker.org/forum/viewtopic.php?t=6618101",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1891663",
+  "quality": ""
+}

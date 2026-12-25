@@ -10,7 +10,10 @@ let films = [];
 let currentFile = null;
 let currentData = null;
 let currentFolder = null;
-let news = [];
+
+let newsList = [];
+let currentNewsFile = null;
+let currentNewsData = null;
 let newsLoaded = false;
 
 const toastEl = $('#toast');
@@ -19,7 +22,7 @@ function toast(msg) {
   toastEl.textContent = msg;
   toastEl.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => toastEl.classList.remove('show'), 2200);
+  toast._t = setTimeout(() => toastEl.classList.remove('show'), 2400);
 }
 
 async function api(url, opts = {}) {
@@ -44,49 +47,55 @@ $('#btn-theme')?.addEventListener('click', () => {
   applyTheme(next);
 });
 
-// ── Мета ──────────────────────────────────────────────────────────────────
-async function loadMeta() {
-  try {
-    const m = await api('/api/meta');
-    const el = $('#site-path');
-    if (el) el.textContent = m.siteRoot;
-  } catch (e) { /* не критично */ }
-}
-
 // ── Вкладки ───────────────────────────────────────────────────────────────
 function showTab(tab) {
   $$('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
   const filmsPane = $('#pane-films');
   const newsPane  = $('#pane-news');
+  const sideFilms = $('#sidebar-films');
+  const sideNews  = $('#sidebar-news');
   if (tab === 'news') {
     if (filmsPane) filmsPane.style.display = 'none';
     if (newsPane) newsPane.style.display  = 'block';
+    if (sideFilms) sideFilms.style.display = 'none';
+    if (sideNews) sideNews.style.display = 'flex';
     if (!newsLoaded) { loadNews(); newsLoaded = true; }
   } else {
     if (newsPane) newsPane.style.display  = 'none';
     if (filmsPane) filmsPane.style.display = 'block';
+    if (sideNews) sideNews.style.display = 'none';
+    if (sideFilms) sideFilms.style.display = 'flex';
   }
 }
 
 $$('.tab').forEach(t => t.addEventListener('click', () => showTab(t.dataset.tab)));
 
-// ── Список фильмов ────────────────────────────────────────────────────────
+// ══════════════════════════════════════════════════════════════════════════
+// ФИЛЬМЫ
+// ══════════════════════════════════════════════════════════════════════════
+
 async function loadFilms() {
   const r = await api('/api/films');
   films = r.films || [];
   renderFilmList();
 }
 
+function imgUrl(name, folder) {
+  if (!name) return '';
+  const clean = baseName(name);
+  const f = folder || currentFolder || '';
+  return `/site/images/screenshots/${encodeURIComponent(f)}/${encodeURIComponent(clean)}`;
+}
+
 function renderFilmList() {
   const q = ($('#f-search')?.value || '').toLowerCase().trim();
-  const rem = $('#f-remaster')?.value || '';
+  const rem = $('#f-remaster')?.value || 'true';
   const sort = $('#f-sort')?.value || 'id';
 
   let list = films.filter(f => {
     const d = f.data || {};
     if (q && !(String(d.id || '') + ' ' + String(d.titleRu || '') + ' ' + String(d.title || '')).toLowerCase().includes(q)) return false;
     if (rem === 'true' && !d.remaster) return false;
-    if (rem === 'false' && d.remaster) return false;
     return true;
   });
 
@@ -105,15 +114,20 @@ function renderFilmList() {
       const d = f.data || {};
       const active = f.file === currentFile ? ' active' : '';
       const badge = d.remaster ? '<span class="fi-badge">ремастер</span>' : '';
+      const draft = f.file.startsWith('_draft-') ? ' <span class="fi-badge" style="background:rgba(245,158,11,.2);color:#f59e0b">черновик</span>' : '';
       const err = f.error ? ' <span style="color:#ff9a9a">⚠</span>' : '';
+      const thumb = d.poster ? `<div class="film-thumb"><img src="${imgUrl(d.poster, f.folder || f.file.replace(/\.json$/, ''))}" alt="" loading="lazy" onerror="this.style.opacity=.2"></div>` : '';
       return `<div class="film-item${active}" data-file="${esc(f.file)}">
-        <div class="fi-title">${esc(d.titleRu || d.id || f.file)}${badge}${err}</div>
-        <div class="fi-sub">${esc(f.file)} · ${esc(d.year || '—')}${d.quality ? ' · ' + esc(d.quality) : ''}</div>
+        ${thumb}
+        <div class="fi-text">
+          <div class="fi-title">${esc(d.titleRu || d.id || f.file)}${badge}${draft}${err}</div>
+          <div class="fi-sub">${esc(f.file)} · ${esc(d.year || '—')}${d.quality ? ' · ' + esc(d.quality) : ''}</div>
+        </div>
       </div>`;
     }).join('');
   }
   const cnt = $('#film-count');
-  if (cnt) cnt.textContent = `Всего: ${films.length}`;
+  if (cnt) cnt.textContent = String(list.length);
 }
 
 $('#film-list')?.addEventListener('click', e => {
@@ -129,7 +143,6 @@ $('#film-list')?.addEventListener('click', e => {
   el.addEventListener('change', renderFilmList);
 });
 
-// ── Открытие фильма ───────────────────────────────────────────────────────
 async function openFilm(file) {
   try {
     const r = await api(`/api/films/${encodeURIComponent(file)}`);
@@ -147,15 +160,7 @@ async function openFilm(file) {
     const err = $('#form-error');
     if (err) err.hidden = true;
     renderFilmList();
-  } catch (e) {
-    toast('Ошибка: ' + e.message);
-  }
-}
-
-function imgUrl(name) {
-  if (!name) return '';
-  const clean = baseName(name);
-  return `/site/images/screenshots/${encodeURIComponent(currentFolder || '')}/${encodeURIComponent(clean)}`;
+  } catch (e) { toast('Ошибка: ' + e.message); }
 }
 
 function renderPosterPreview(name) {
@@ -218,17 +223,20 @@ function parseAudioBitrate(value) {
   return String(value).replace(/[^\d.,]/g, '').replace(',', '.');
 }
 
-// Безопасная проверка, что это <select> с options
-function isSelect(el) {
-  return !!el && el.tagName === 'SELECT' && el.options;
-}
-function hasOption(sel, value) {
-  if (!isSelect(sel)) return false;
-  const opts = Array.from(sel.options || []);
-  return opts.some(o => o.value === value);
+function parseResolution(str) {
+  const s = String(str ?? '').trim();
+  if (!s) return { w: '', h: '' };
+  const m = s.match(/^(\d+)\s*[x×*хХ]\s*(\d+)/i);
+  if (m) return { w: m[1], h: m[2] };
+  const nums = s.match(/\d+/g) || [];
+  return { w: nums[0] || '', h: nums[1] || '' };
 }
 
-// Установить значение в select; если такого нет — добавить опцию
+function isSelect(el) { return !!el && el.tagName === 'SELECT' && el.options; }
+function hasOption(sel, value) {
+  if (!isSelect(sel)) return false;
+  return Array.from(sel.options || []).some(o => o.value === value);
+}
 function setSelectValue(sel, val) {
   if (!isSelect(sel)) return;
   const v = String(val ?? '');
@@ -240,7 +248,6 @@ function setSelectValue(sel, val) {
   sel.value = v;
 }
 
-// Цветовой диапазон: массив строк ⇄ чекбоксы
 function getHdrValues() {
   return $$('#video-hdr-checks input[type="checkbox"]:checked').map(c => c.value);
 }
@@ -248,7 +255,6 @@ function setHdrValues(value) {
   const container = $('#video-hdr-checks');
   if (!container) return;
   const arr = String(value || '').split(',').map(s => s.trim()).filter(Boolean);
-
   const existing = $$('#video-hdr-checks input[type="checkbox"]').map(c => c.value);
   arr.forEach(v => {
     if (!existing.includes(v)) {
@@ -258,16 +264,12 @@ function setHdrValues(value) {
       container.appendChild(label);
     }
   });
-
-  $$('#video-hdr-checks input[type="checkbox"]').forEach(c => {
-    c.checked = arr.includes(c.value);
-  });
+  $$('#video-hdr-checks input[type="checkbox"]').forEach(c => { c.checked = arr.includes(c.value); });
   syncHdrHidden();
 }
 function syncHdrHidden() {
-  const val = getHdrValues().join(', ');
   const hidden = $('#video-hdr-value');
-  if (hidden) hidden.value = val;
+  if (hidden) hidden.value = getHdrValues().join(', ');
 }
 $('#video-hdr-checks')?.addEventListener('change', syncHdrHidden);
 
@@ -302,18 +304,17 @@ function fillForm(d) {
 
   const v = d.video || {};
 
-  // video.resolution — input
-  const resEl = form.elements['video.resolution'];
-  if (resEl) resEl.value = v.resolution ?? '';
+  const res = parseResolution(v.resolution);
+  const resWEl = form.elements['video.resolution.width'];
+  const resHEl = form.elements['video.resolution.height'];
+  if (resWEl) resWEl.value = res.w;
+  if (resHEl) resHEl.value = res.h;
 
-  // video.codec, video.colorSpace — select
   setSelectValue(form.elements['video.codec'], v.codec ?? '');
   setSelectValue(form.elements['video.colorSpace'], v.colorSpace ?? '');
 
-  // цветовой диапазон (мультивыбор)
   setHdrValues(v.hdr ?? '');
 
-  // видео-битрейт
   const br = parseBitrate(v.bitrate, 'Mbps');
   const brValEl = form.elements['video.bitrate.value'];
   const brUnitEl = form.elements['video.bitrate.unit'];
@@ -422,8 +423,13 @@ function collectForm() {
   if (rm) d.remaster = rm.checked;
 
   d.video = d.video || {};
-  const resEl = form.elements['video.resolution'];
-  if (resEl) d.video.resolution = resEl.value.trim();
+
+  const resWEl = form.elements['video.resolution.width'];
+  const resHEl = form.elements['video.resolution.height'];
+  const w = resWEl ? resWEl.value.trim() : '';
+  const h = resHEl ? resHEl.value.trim() : '';
+  d.video.resolution = (w && h) ? `${w}x${h}` : (w || h || '');
+
   const codecEl = form.elements['video.codec'];
   if (codecEl) d.video.codec = codecEl.value;
   const csEl = form.elements['video.colorSpace'];
@@ -437,13 +443,11 @@ function collectForm() {
   const brUnit = brUnitEl ? brUnitEl.value : 'Mbps';
   d.video.bitrate = brVal ? `${brVal} ${brUnit}` : '';
 
-  // audio
   const rows = $$('#audio-list .audio-item');
   const wasArray = form._audioWasArray === true;
   d.audio = rows.map(row => {
     const t = {};
     row.querySelectorAll('[data-a]').forEach(inp => { t[inp.dataset.a] = inp.value.trim(); });
-
     if (t.bitrate) {
       const n = Number(String(t.bitrate).replace(',', '.'));
       t.bitrate = Number.isFinite(n) && n > 0 ? n : t.bitrate;
@@ -467,7 +471,6 @@ $('#film-form')?.addEventListener('submit', async (e) => {
   if (errEl) errEl.hidden = true;
   try {
     const d = collectForm();
-    if (!d.id) throw new Error('Не указан id');
     const r = await api(`/api/films/${encodeURIComponent(currentFile)}`, {
       method: 'PUT',
       body: JSON.stringify(d),
@@ -477,14 +480,18 @@ $('#film-form')?.addEventListener('submit', async (e) => {
     currentFolder = r.folder || currentFolder;
     await loadFilms();
     await openFilm(r.file);
-    toast('Сохранено ✓');
-  } catch (err) {
-    if (errEl) {
-      errEl.textContent = err.message;
-      errEl.hidden = false;
+    if (!r.build) {
+      toast('Сохранено, но ответ без данных сборки');
+    } else if (r.build.ok === false) {
+      toast('Сохранено, но сборка library.js упала: ' + r.build.error);
+    } else if (r.build.errors && r.build.errors.length) {
+      toast('Сохранено, но сборка с ошибками: ' + r.build.errors.length);
     } else {
-      toast('Ошибка: ' + err.message);
+      toast('Сохранено ✓ library.js пересобран');
     }
+  } catch (err) {
+    if (errEl) { errEl.textContent = err.message; errEl.hidden = false; }
+    else toast('Ошибка: ' + err.message);
   }
 });
 
@@ -496,13 +503,13 @@ $('#film-form')?.elements['screenshots']?.addEventListener('input', (e) => {
 });
 
 $('#btn-new')?.addEventListener('click', async () => {
-  const id = prompt('id нового фильма (латиницей, без пробелов):');
-  if (!id) return;
   try {
-    await api('/api/films', { method: 'POST', body: JSON.stringify({ id: id.trim() }) });
+    const r = await api('/api/films', { method: 'POST', body: JSON.stringify({}) });
     await loadFilms();
-    await openFilm(id.trim() + '.json');
-    toast('Создан ✓');
+    await openFilm(r.file);
+    const titleEl = $('#film-form')?.elements['title'];
+    if (titleEl) titleEl.focus();
+    toast('Черновик создан. id появится после сохранения');
   } catch (e) { toast('Ошибка: ' + e.message); }
 });
 
@@ -518,16 +525,15 @@ $('#btn-duplicate')?.addEventListener('click', async () => {
 
 $('#btn-delete')?.addEventListener('click', async () => {
   if (!currentFile) return;
-  if (!confirm(`Удалить ${currentFile}?`)) return;
   try {
-    await api(`/api/films/${encodeURIComponent(currentFile)}`, { method: 'DELETE' });
+    const r = await api(`/api/films/${encodeURIComponent(currentFile)}`, { method: 'DELETE' });
     currentFile = null; currentData = null; currentFolder = null;
     const form = $('#film-form');
     const empty = $('#editor-empty');
     if (form) form.hidden = true;
     if (empty) empty.hidden = false;
     await loadFilms();
-    toast('Удалено');
+    toast('Удалено' + (r.build ? ' ✓ library.js пересобран' : ''));
   } catch (e) { toast('Ошибка: ' + e.message); }
 });
 
@@ -546,19 +552,20 @@ async function uploadFiles(files) {
     const data = await res.json();
     if (!res.ok) throw new Error((data.error || 'Ошибка загрузки') + (data.code ? ` (${data.code})` : ''));
     if (data.folder) currentFolder = data.folder;
-    return data.uploaded || [];
-  } catch (e) {
-    toast('Ошибка: ' + e.message);
-    return null;
-  }
+    return {
+      uploaded: data.uploaded || [],
+      sizes: data.sizes || [],
+    };
+  } catch (e) { toast('Ошибка: ' + e.message); return null; }
 }
 
 $('#btn-upload-poster')?.addEventListener('click', async () => {
   const input = $('#upload-poster-file');
   if (!input || !input.files.length) return toast('Выберите файл постера');
-  const uploaded = await uploadFiles(input.files);
-  if (!uploaded) return;
-  const name = uploaded[0];
+  const res = await uploadFiles(input.files);
+  if (!res) return;
+  const name = (res.uploaded || [])[0];
+  if (!name) return toast('Файл не сохранён');
   const posterEl = $('#film-form')?.elements['poster'];
   if (posterEl) posterEl.value = name;
   renderPosterPreview(name);
@@ -569,90 +576,247 @@ $('#btn-upload-poster')?.addEventListener('click', async () => {
 $('#btn-upload')?.addEventListener('click', async () => {
   const input = $('#upload-files');
   if (!input || !input.files.length) return toast('Выберите файлы');
-  const uploaded = await uploadFiles(input.files);
-  if (!uploaded) return;
+  const res = await uploadFiles(input.files);
+  if (!res) return;
+
   const sc = $('#film-form')?.elements['screenshots'];
-  if (!sc) return;
-  const lines = sc.value.split('\n').map(s => s.trim()).filter(Boolean);
-  uploaded.forEach(p => lines.push(p));
-  sc.value = lines.join('\n');
-  renderShotsPreview(lines);
+  if (sc) {
+    const lines = sc.value.split('\n').map(s => s.trim()).filter(Boolean);
+    (res.uploaded || []).forEach(p => lines.push(p));
+    sc.value = lines.join('\n');
+    renderShotsPreview(lines);
+  }
+
+  const first = (res.sizes || []).find(s => s.width && s.height);
+  if (first) {
+    const wEl = $('#film-form')?.elements['video.resolution.width'];
+    const hEl = $('#film-form')?.elements['video.resolution.height'];
+    if (wEl) wEl.value = first.width;
+    if (hEl) hEl.value = first.height;
+    toast(`Загружено: ${(res.uploaded || []).length} ✓ Разрешение: ${first.width}x${first.height}`);
+  } else {
+    toast(`Загружено: ${(res.uploaded || []).length} ✓`);
+  }
+
   input.value = '';
-  toast(`Загружено: ${uploaded.length} ✓`);
 });
 
-$('#btn-build')?.addEventListener('click', async () => {
-  try {
-    const r = await api('/api/build', { method: 'POST' });
-    const msg = `Собрано: ${r.stats.total} (ремастеров: ${r.stats.remasters})` +
-      (r.errors.length ? `, ошибок: ${r.errors.length}` : '');
-    toast(msg);
-    if (r.errors.length) {
-      alert('Ошибки:\n' + r.errors.map(e => `${e.file}: ${e.message}`).join('\n'));
-    }
-  } catch (e) { toast('Ошибка: ' + e.message); }
-});
+// ══════════════════════════════════════════════════════════════════════════
+// НОВОСТИ
+// ══════════════════════════════════════════════════════════════════════════
 
-// ── Новости ───────────────────────────────────────────────────────────────
+function newsImgUrl(name) {
+  if (!name) return '';
+  if (String(name).startsWith('images/') || String(name).startsWith('icons/')) return `/site/${name}`;
+  return `/site/images/news/${encodeURIComponent(baseName(name))}`;
+}
+
 async function loadNews() {
   const r = await api('/api/news');
-  news = r.news || [];
-  renderNews();
-}
-function renderNews() {
-  const list = $('#news-list');
-  if (!list) return;
-  list.innerHTML = news.map((n, i) => `
-    <div class="news-item" data-news-index="${i}">
-      <label class="field"><span>id</span><input class="input" data-n="id" value="${esc(n.id ?? '')}"></label>
-      <div class="grid-2">
-        <label class="field"><span>date</span><input class="input" data-n="date" value="${esc(n.date ?? '')}"></label>
-        <label class="field"><span>image</span><input class="input" data-n="image" value="${esc(n.image ?? '')}"></label>
-      </div>
-      <label class="field"><span>title</span><input class="input" data-n="title" value="${esc(n.title ?? '')}"></label>
-      <label class="field"><span>text</span><textarea class="input" data-n="text" rows="3">${esc(n.text ?? '')}</textarea></label>
-      <label class="field"><span>tags (через запятую)</span><input class="input" data-n="tags" value="${esc((n.tags || []).join(', '))}"></label>
-      <div class="grid-2">
-        <label class="field"><span>link</span><input class="input" data-n="link" value="${esc(n.link ?? '')}"></label>
-        <label class="field"><span>linkText</span><input class="input" data-n="linkText" value="${esc(n.linkText ?? '')}"></label>
-      </div>
-      <button type="button" class="btn btn-danger btn-remove-news">Удалить</button>
-    </div>
-  `).join('');
-  $$('.btn-remove-news').forEach(btn => btn.addEventListener('click', () => {
-    const idx = +btn.closest('.news-item').dataset.newsIndex;
-    news.splice(idx, 1);
-    renderNews();
-  }));
+  newsList = r.news || [];
+  renderNewsList();
 }
 
-function collectNews() {
-  return $$('#news-list .news-item').map(item => {
-    const n = {};
-    item.querySelectorAll('[data-n]').forEach(inp => {
-      const k = inp.dataset.n;
-      n[k] = k === 'tags' ? inp.value.split(',').map(s => s.trim()).filter(Boolean) : inp.value.trim();
-    });
-    return n;
+function renderNewsList() {
+  const q = ($('#n-search')?.value || '').toLowerCase().trim();
+  const list = newsList.filter(n => {
+    const d = n.data || {};
+    if (q && !(String(d.title || '') + ' ' + String(d.id || '') + ' ' + String(d.text || '')).toLowerCase().includes(q)) return false;
+    return true;
+  });
+  list.sort((a, b) => String((b.data || {}).date || '').localeCompare(String((a.data || {}).date || '')));
+
+  const el = $('#news-file-list');
+  if (!el) return;
+  if (!list.length) { el.innerHTML = '<div class="muted" style="padding:12px">Новостей нет</div>'; }
+  else {
+    el.innerHTML = list.map(n => {
+      const d = n.data || {};
+      const active = n.file === currentNewsFile ? ' active' : '';
+      const draft = n.file.startsWith('_draft-') ? ' <span class="fi-badge" style="background:rgba(245,158,11,.2);color:#f59e0b">черновик</span>' : '';
+      const err = n.error ? ' <span style="color:#ff9a9a">⚠</span>' : '';
+      const thumb = d.image ? `<div class="news-thumb"><img src="${newsImgUrl(d.image)}" alt="" loading="lazy" onerror="this.style.opacity=.2"></div>` : '';
+      return `<div class="film-item${active}" data-file="${esc(n.file)}">
+        ${thumb}
+        <div class="fi-text">
+          <div class="fi-title">${esc(d.title || d.id || n.file)}${draft}${err}</div>
+          <div class="fi-sub">${esc(d.date || '—')} · ${esc(n.file)}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+  const cnt = $('#news-count');
+  if (cnt) cnt.textContent = String(list.length);
+}
+
+$('#n-search')?.addEventListener('input', renderNewsList);
+
+$('#news-file-list')?.addEventListener('click', e => {
+  const item = e.target.closest('.film-item');
+  if (!item) return;
+  openNews(item.dataset.file);
+});
+
+function renderNewsImagePreview(name) {
+  const wrap = $('#news-image-preview');
+  if (!wrap) return;
+  if (!name) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = `
+    <div class="thumb-wrap">
+      <img src="${newsImgUrl(name)}" alt="Картинка новости" onerror="this.style.opacity=.2">
+      <button type="button" class="thumb-remove" title="Удалить картинку">✕</button>
+    </div>`;
+  wrap.querySelector('.thumb-remove')?.addEventListener('click', () => {
+    const imgEl = $('#news-form')?.elements['image'];
+    if (imgEl) imgEl.value = '';
+    renderNewsImagePreview('');
   });
 }
 
-$('#btn-news-add')?.addEventListener('click', () => {
-  news.push({ id: '', date: new Date().toISOString().slice(0, 10), title: '', text: '', tags: [], image: '', link: '', linkText: '' });
-  renderNews();
+async function openNews(file) {
+  try {
+    const r = await api(`/api/news/${encodeURIComponent(file)}`);
+    currentNewsFile = r.file;
+    currentNewsData = r.data;
+    fillNewsForm(currentNewsData);
+    const empty = $('#news-editor-empty');
+    const form = $('#news-form');
+    if (empty) empty.hidden = true;
+    if (form) form.hidden = false;
+    const title = $('#news-form-title');
+    if (title) title.textContent = `Новость: ${currentNewsData.title || currentNewsFile}`;
+    const err = $('#news-form-error');
+    if (err) err.hidden = true;
+    renderNewsList();
+  } catch (e) { toast('Ошибка: ' + e.message); }
+}
+
+function fillNewsForm(d) {
+  const form = $('#news-form');
+  if (!form || !d) return;
+
+  ['id','date','title','text','image','link','linkText'].forEach(k => {
+    const el = form.elements[k];
+    if (el) el.value = d[k] ?? '';
+  });
+
+  const tagsEl = form.elements['tags'];
+  if (tagsEl) tagsEl.value = Array.isArray(d.tags) ? d.tags.join(', ') : '';
+
+  renderNewsImagePreview(d.image ? baseName(d.image) : '');
+}
+
+function collectNewsForm() {
+  const form = $('#news-form');
+  if (!form) return {};
+  const d = JSON.parse(JSON.stringify(currentNewsData || {}));
+
+  ['id','date','title','text','link','linkText'].forEach(k => {
+    const el = form.elements[k];
+    if (el) d[k] = el.value.trim();
+  });
+
+  const tagsEl = form.elements['tags'];
+  if (tagsEl) d.tags = tagsEl.value.split(',').map(s => s.trim()).filter(Boolean);
+
+  const imgEl = form.elements['image'];
+  if (imgEl) d.image = baseName(imgEl.value);
+
+  return d;
+}
+
+$('#news-form')?.elements['image']?.addEventListener('input', (e) => {
+  renderNewsImagePreview(baseName(e.target.value));
 });
 
-$('#btn-news-save')?.addEventListener('click', async () => {
+$('#news-form')?.addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const errEl = $('#news-form-error');
+  if (errEl) errEl.hidden = true;
   try {
-    const arr = collectNews();
-    await api('/api/news', { method: 'PUT', body: JSON.stringify(arr) });
-    news = arr;
-    toast('Новости сохранены ✓');
+    const d = collectNewsForm();
+    const r = await api(`/api/news/${encodeURIComponent(currentNewsFile)}`, {
+      method: 'PUT',
+      body: JSON.stringify(d),
+    });
+    currentNewsFile = r.file;
+    currentNewsData = r.data;
+    await loadNews();
+    await openNews(r.file);
+    if (!r.build) {
+      toast('Сохранено, но ответ без данных сборки');
+    } else if (r.build.ok === false) {
+      toast('Сохранено, но сборка news.js упала: ' + r.build.error);
+    } else if (r.build.errors && r.build.errors.length) {
+      toast('Сохранено, но сборка с ошибками: ' + r.build.errors.length);
+    } else {
+      toast('Новость сохранена ✓ news.js пересобран');
+    }
+  } catch (err) {
+    if (errEl) { errEl.textContent = err.message; errEl.hidden = false; }
+    else toast('Ошибка: ' + err.message);
+  }
+});
+
+$('#btn-news-new')?.addEventListener('click', async () => {
+  try {
+    const today = new Date().toISOString().slice(0, 10);
+    const r = await api('/api/news', {
+      method: 'POST',
+      body: JSON.stringify({ id: '', date: today, title: '', text: '' }),
+    });
+    await loadNews();
+    await openNews(r.file);
+    const titleEl = $('#news-form')?.elements['title'];
+    if (titleEl) titleEl.focus();
+    toast('Черновик новости создан. id появится после сохранения');
+  } catch (e) { toast('Ошибка: ' + e.message); }
+});
+
+$('#btn-news-duplicate')?.addEventListener('click', async () => {
+  if (!currentNewsFile) return;
+  try {
+    const r = await api(`/api/news/${encodeURIComponent(currentNewsFile)}/duplicate`, { method: 'POST' });
+    await loadNews();
+    await openNews(r.file);
+    toast('Дублировано ✓');
+  } catch (e) { toast('Ошибка: ' + e.message); }
+});
+
+$('#btn-news-delete')?.addEventListener('click', async () => {
+  if (!currentNewsFile) return;
+  try {
+    const r = await api(`/api/news/${encodeURIComponent(currentNewsFile)}`, { method: 'DELETE' });
+    currentNewsFile = null; currentNewsData = null;
+    const form = $('#news-form');
+    const empty = $('#news-editor-empty');
+    if (form) form.hidden = true;
+    if (empty) empty.hidden = false;
+    await loadNews();
+    toast('Удалено' + (r.build ? ' ✓ news.js пересобран' : ''));
+  } catch (e) { toast('Ошибка: ' + e.message); }
+});
+
+$('#btn-upload-news-image')?.addEventListener('click', async () => {
+  const input = $('#upload-news-image-file');
+  if (!input || !input.files.length) return toast('Выберите файл картинки');
+  const fd = new FormData();
+  [...input.files].forEach(f => fd.append('files', f));
+  try {
+    const res = await fetch('/api/upload-news', { method: 'POST', body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error((data.error || 'Ошибка загрузки') + (data.code ? ` (${data.code})` : ''));
+    const name = (data.uploaded || [])[0];
+    if (!name) throw new Error('Файл не сохранён');
+    const imgEl = $('#news-form')?.elements['image'];
+    if (imgEl) imgEl.value = name;
+    renderNewsImagePreview(name);
+    input.value = '';
+    toast('Картинка загружена ✓');
   } catch (e) { toast('Ошибка: ' + e.message); }
 });
 
 // ── Старт ─────────────────────────────────────────────────────────────────
-loadMeta();
 loadFilms();
 showTab('films');
 })();

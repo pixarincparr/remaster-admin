@@ -3,49 +3,61 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>remaster-admin</title>
+<title>Админка</title>
 <link rel="stylesheet" href="app.css">
 </head>
 <body>
 
 <header class="topbar">
-  <div class="brand">remaster-admin</div>
   <div class="tabs">
     <button type="button" class="tab active" data-tab="films">Фильмы</button>
     <button type="button" class="tab" data-tab="news">Новости</button>
   </div>
   <div class="topbar-right">
-    <span id="site-path" class="muted"></span>
-    <button type="button" id="btn-build" class="btn btn-accent">Собрать library.js</button>
     <button type="button" id="btn-theme" class="btn">Тема</button>
   </div>
 </header>
 
 <main class="layout">
   <aside class="sidebar">
-    <div class="sidebar-head">
-      <input id="f-search" type="text" placeholder="Поиск по названию/id..." class="input">
-      <button type="button" id="btn-new" class="btn btn-accent">+ Фильм</button>
+    <!-- СПИСОК ФИЛЬМОВ -->
+    <div id="sidebar-films" class="sidebar-pane">
+      <div class="sidebar-head">
+        <input id="f-search" type="text" placeholder="Поиск по названию/id..." class="input">
+        <button type="button" id="btn-new" class="btn btn-accent">+ Фильм</button>
+      </div>
+      <div class="sidebar-sub">
+        <div class="sidebar-filters">
+          <select id="f-remaster" class="input">
+            <option value="true">Ремастеры</option>
+            <option value="false">Библиотека</option>
+          </select>
+          <select id="f-sort" class="input">
+            <option value="id">По id</option>
+            <option value="titleRu">По названию</option>
+            <option value="year">По году</option>
+          </select>
+        </div>
+        <span class="sidebar-count">Фильмов: <b id="film-count">0</b></span>
+      </div>
+      <div id="film-list" class="film-list"></div>
     </div>
-    <div class="sidebar-filters">
-      <select id="f-remaster" class="input">
-        <option value="">Все</option>
-        <option value="true">Только ремастеры</option>
-        <option value="false">Только библиотека</option>
-      </select>
-      <select id="f-sort" class="input">
-        <option value="id">По id</option>
-        <option value="titleRu">По названию</option>
-        <option value="year">По году</option>
-      </select>
-    </div>
-    <div id="film-list" class="film-list"></div>
-    <div class="sidebar-foot">
-      <span id="film-count" class="muted"></span>
+
+    <!-- СПИСОК НОВОСТЕЙ -->
+    <div id="sidebar-news" class="sidebar-pane" style="display:none">
+      <div class="sidebar-head">
+        <input id="n-search" type="text" placeholder="Поиск новостей..." class="input">
+        <button type="button" id="btn-news-new" class="btn btn-accent">+ Новость</button>
+      </div>
+      <div class="sidebar-sub">
+        <span class="sidebar-count">Новостей: <b id="news-count">0</b></span>
+      </div>
+      <div id="news-file-list" class="film-list"></div>
     </div>
   </aside>
 
   <section class="editor">
+    <!-- ФИЛЬМЫ -->
     <div id="pane-films">
       <div id="editor-empty" class="empty">
         <p>Выберите фильм слева или создайте новый.</p>
@@ -65,7 +77,7 @@
         <div id="form-error" class="error" hidden></div>
 
         <div class="grid-2">
-          <label class="field"><span>id (имя файла)</span><input name="id" class="input" required></label>
+          <label class="field"><span>id (имя файла, можно оставить пустым — сформируется при сохранении)</span><input name="id" class="input" placeholder="A-Bugs-Life"></label>
           <label class="field"><span>Год</span><input name="year" type="number" min="1888" max="2100" class="input"></label>
           <label class="field"><span>Название (titleRu)</span><input name="titleRu" class="input"></label>
           <label class="field"><span>Оригинальное (title)</span><input name="title" class="input"></label>
@@ -106,7 +118,14 @@
 
         <h3>Видео</h3>
         <div class="grid-2">
-          <label class="field"><span>Разрешение</span><input name="video.resolution" class="input" placeholder="3840x1600"></label>
+          <div class="field">
+            <span>Разрешение</span>
+            <div class="input-group">
+              <input name="video.resolution.width" type="number" min="1" step="1" class="input" placeholder="3840">
+              <span class="input-unit input-unit-x">x</span>
+              <input name="video.resolution.height" type="number" min="1" step="1" class="input" placeholder="1600">
+            </div>
+          </div>
 
           <label class="field"><span>Кодек</span>
             <select name="video.codec" id="video-codec" class="input">
@@ -170,15 +189,46 @@
       </form>
     </div>
 
+    <!-- НОВОСТИ -->
     <div id="pane-news" style="display:none">
-      <div class="form-head">
-        <h2>Новости</h2>
-        <div class="form-actions">
-          <button type="button" id="btn-news-add" class="btn btn-accent">+ Новость</button>
-          <button type="button" id="btn-news-save" class="btn">Сохранить новости</button>
-        </div>
+      <div id="news-editor-empty" class="empty">
+        <p>Выберите новость слева или создайте новую.</p>
       </div>
-      <div id="news-list" class="news-list"></div>
+
+      <form id="news-form" class="film-form" hidden>
+        <div class="form-head">
+          <h2 id="news-form-title">Новость</h2>
+          <div class="form-actions">
+            <button type="button" id="btn-news-duplicate" class="btn">Дублировать</button>
+            <button type="button" id="btn-news-delete" class="btn btn-danger">Удалить</button>
+            <button type="submit" class="btn btn-accent">Сохранить</button>
+          </div>
+        </div>
+
+        <div id="news-form-error" class="error" hidden></div>
+
+        <div class="grid-2">
+          <label class="field"><span>id (можно пустым — сформируется при сохранении)</span><input name="id" class="input" placeholder="2026-12-02-zapusk-sayta"></label>
+          <label class="field"><span>Дата (YYYY-MM-DD)</span><input name="date" type="date" class="input"></label>
+        </div>
+
+        <label class="field"><span>Заголовок</span><input name="title" class="input"></label>
+        <label class="field"><span>Текст</span><textarea name="text" class="input" rows="6"></textarea></label>
+        <label class="field"><span>Теги (через запятую)</span><input name="tags" class="input"></label>
+
+        <h3>Картинка</h3>
+        <label class="field"><span>Картинка (имя файла)</span><input name="image" class="input"></label>
+        <div class="upload-row">
+          <input type="file" id="upload-news-image-file" accept="image/*">
+          <button type="button" id="btn-upload-news-image" class="btn">Загрузить картинку</button>
+        </div>
+        <div id="news-image-preview" class="poster-preview"></div>
+
+        <div class="grid-2">
+          <label class="field"><span>Ссылка (link)</span><input name="link" class="input"></label>
+          <label class="field"><span>Текст ссылки (linkText)</span><input name="linkText" class="input"></label>
+        </div>
+      </form>
     </div>
   </section>
 </main>

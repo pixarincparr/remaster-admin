@@ -1,0 +1,66 @@
+{
+  "id": "Pee-Wee-Big-Adventure",
+  "title": "Pee-wee's Big Adventure",
+  "titleRu": "Большое приключение Пи-Ви",
+  "year": "1985",
+  "quality": "UHD 2160p",
+  "remaster": true,
+  "country": [
+    "США"
+  ],
+  "genres": [
+    "Комедия",
+    "Приключения",
+    "Семейный"
+  ],
+  "director": [
+    "Тим Бёртон"
+  ],
+  "actors": [
+    "Джадд Омен",
+    "Элизабет Дэйли",
+    "Грегори Браун",
+    "Старлетта Дюпуа",
+    "Дэймон Мартин",
+    "Питер Луни",
+    "Дэвид Глассер",
+    "Билл Кэйбл",
+    "Марк Эверетт",
+    "Пол Рубенс"
+  ],
+  "description": "Пи-Ви, симпатичнейший бездельник, отправляется в дорогу, где ему предстоит встретить самых неожиданных людей: жуликов, хулиганов, ковбоев, экстравагантных официанток и многих других...",
+  "poster": "Pee-Wee-Big-Adventure-Poster.webp",
+  "screenshots": [
+    "Pee-Wee-Big-Adventure_1.webp",
+    "Pee-Wee-Big-Adventure_2.webp",
+    "Pee-Wee-Big-Adventure_3.webp",
+    "Pee-Wee-Big-Adventure_4.webp"
+  ],
+  "rutracker": "",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1784480",
+  "video": {
+    "resolution": "3840x2160",
+    "codec": "H.265 HEVC",
+    "colorSpace": "BT.709",
+    "hdr": "SDR",
+    "bitrate": "16 Mbps"
+  },
+  "audio": [
+    {
+      "codec": "AC-3",
+      "bitrate": 192,
+      "channels": 2,
+      "dubType": "Полный дубляж",
+      "dubStudio": "Varus Video",
+      "language": "Russian"
+    },
+    {
+      "codec": "DTS-HD MA",
+      "bitrate": 4119,
+      "channels": 6,
+      "dubType": "Оригинал",
+      "dubStudio": "",
+      "language": "English"
+    }
+  ]
+}

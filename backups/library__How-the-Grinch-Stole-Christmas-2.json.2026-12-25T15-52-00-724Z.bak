@@ -1,0 +1,67 @@
+{
+  "id": "How-the-Grinch-Stole-Christmas-2",
+  "title": "How the Grinch Stole Christmas",
+  "titleRu": "Гринч — похититель Рождества",
+  "year": "2000",
+  "quality": "UHD 2160p",
+  "remaster": true,
+  "country": [
+    "Германия",
+    "США"
+  ],
+  "genres": [
+    "Фэнтези",
+    "Комедия",
+    "Семейный"
+  ],
+  "director": [
+    "Рон Ховард"
+  ],
+  "actors": [
+    "Джим Керри",
+    "Тейлор Момсен",
+    "Келли",
+    "Джеффри Тэмбор",
+    "Кристин Барански",
+    "Билл Ирвин",
+    "Молли Шеннон",
+    "Клинт Ховард",
+    "Джош Райан Эванс",
+    "Минди Стерлинг"
+  ],
+  "description": "Жил-был в городе Ктограде человечек, и звали его Гринч. Был он весь зеленый и волосатый, никто его не любил. Обиделся Гринч на ктовичей и ушел жить на одинокую, обдуваемую всеми ветрами гору. Сидел там в своей пещере и злился на весь свет. Больше всего Гринч ненавидел Рождество. В то время, как все население Ктограда веселилось от души, барометр и без того всегда плохого настроения Гринча показывал нечто ужасное. Каждое Рождество становилось для зеленого отшельника страшной пыткой. И вот однажды злобный житель горы решил покончить с этим праздником раз и навсегда. Пока беззаботные ктовичи сладко спали в предпраздничную ночь, вероломный Гринч решил украсть у горожан их Рождество.",
+  "poster": "How-The-Grinch-Stole-Christmas-Poster.webp",
+  "screenshots": [
+    "How-The-Grinch-Stole-Christmas-1.webp",
+    "How-The-Grinch-Stole-Christmas-2.webp",
+    "How-The-Grinch-Stole-Christmas-3.webp",
+    "How-The-Grinch-Stole-Christmas-4.webp"
+  ],
+  "rutracker": "",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1901709",
+  "video": {
+    "resolution": "3840x2072",
+    "codec": "H.265 HEVC",
+    "colorSpace": "BT.709",
+    "hdr": "SDR",
+    "bitrate": "16.4 Mbps"
+  },
+  "audio": [
+    {
+      "codec": "DTS",
+      "bitrate": 768,
+      "channels": 6,
+      "dubType": "Полный дубляж",
+      "dubStudio": "Мосфильм",
+      "language": "Russian"
+    },
+    {
+      "codec": "OPUS",
+      "bitrate": 320,
+      "channels": 6,
+      "dubType": "Оригинал",
+      "dubStudio": "",
+      "language": "English"
+    }
+  ]
+}

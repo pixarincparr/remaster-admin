@@ -9,11 +9,12 @@ const { paths, ensureDir, assertSiteRoot } = require('./lib/paths');
 const store = require('./lib/store');
 const build = require('./lib/build');
 
-// Создаём служебные папки ДО инициализации multer
 assertSiteRoot();
 ensureDir(paths.BACKUPS_DIR);
 ensureDir(paths.UPLOADS_DIR);
 ensureDir(paths.IMAGES_DIR);
+ensureDir(paths.NEWS_DIR);
+ensureDir(paths.NEWS_IMAGES_DIR);
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -34,18 +35,24 @@ function filmPath(file) {
   return path.join(paths.LIBRARY_DIR, f);
 }
 
+function newsPath(file) {
+  const f = safeFileName(file);
+  if (!f.endsWith('.json')) throw new Error('Ожидается имя файла .json');
+  return path.join(paths.NEWS_DIR, f);
+}
+
 function readFilmOr404(res, file) {
   const p = filmPath(file);
-  if (!fs.existsSync(p)) {
-    res.status(404).json({ error: 'Фильм не найден' });
-    return null;
-  }
-  try {
-    return { p, data: store.readFilm(p) };
-  } catch (e) {
-    res.status(500).json({ error: 'Ошибка чтения JSON: ' + e.message });
-    return null;
-  }
+  if (!fs.existsSync(p)) { res.status(404).json({ error: 'Фильм не найден' }); return null; }
+  try { return { p, data: store.readFilm(p) }; }
+  catch (e) { res.status(500).json({ error: 'Ошибка чтения JSON: ' + e.message }); return null; }
+}
+
+function readNewsOr404(res, file) {
+  const p = newsPath(file);
+  if (!fs.existsSync(p)) { res.status(404).json({ error: 'Новость не найдена' }); return null; }
+  try { return { p, data: store.readNewsFile(p) }; }
+  catch (e) { res.status(500).json({ error: 'Ошибка чтения JSON: ' + e.message }); return null; }
 }
 
 function findImagesFolder(file, data) {
@@ -70,16 +77,102 @@ function resolveMovieImages(file, movie) {
   return movie;
 }
 
-// Надёжный перенос файла (rename → copy+unlink)
 function moveFile(src, dest) {
-  try {
-    fs.renameSync(src, dest);
-    return;
-  } catch (e) {
+  try { fs.renameSync(src, dest); return; }
+  catch (e) {
     if (e.code !== 'EXDEV' && e.code !== 'EPERM' && e.code !== 'EACCES') throw e;
   }
   fs.copyFileSync(src, dest);
   try { fs.unlinkSync(src); } catch (e) { /* не критично */ }
+}
+
+// Читает ширину/высоту PNG, JPEG, WEBP, GIF без внешних зависимостей
+function readImageSize(filePath) {
+  try {
+    const fd = fs.openSync(filePath, 'r');
+    const buf = Buffer.alloc(64 * 1024);
+    const bytesRead = fs.readSync(fd, buf, 0, buf.length, 0);
+    fs.closeSync(fd);
+    const b = buf.subarray(0, bytesRead);
+
+    // PNG
+    if (b.length >= 24 &&
+        b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) {
+      return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
+    }
+
+    // GIF
+    if (b.length >= 10 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
+      return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
+    }
+
+    // JPEG
+    if (b.length >= 4 && b[0] === 0xFF && b[1] === 0xD8) {
+      let i = 2;
+      while (i + 9 < b.length) {
+        if (b[i] !== 0xFF) { i++; continue; }
+        const marker = b[i + 1];
+        if (marker === 0xD8 || marker === 0xD9 || (marker >= 0xD0 && marker <= 0xD7)) { i += 2; continue; }
+        const len = b.readUInt16BE(i + 2);
+        if (marker >= 0xC0 && marker <= 0xC2) {
+          return { height: b.readUInt16BE(i + 5), width: b.readUInt16BE(i + 7) };
+        }
+        i += 2 + len;
+      }
+    }
+
+    // WEBP
+    if (b.length >= 30 &&
+        b.toString('ascii', 0, 4) === 'RIFF' &&
+        b.toString('ascii', 8, 12) === 'WEBP') {
+      const chunk = b.toString('ascii', 12, 16);
+      if (chunk === 'VP8 ' && b.length >= 30) {
+        const w = b.readUInt16LE(26) & 0x3FFF;
+        const h = b.readUInt16LE(28) & 0x3FFF;
+        return { width: w, height: h };
+      }
+      if (chunk === 'VP8L' && b.length >= 25) {
+        const bits = b.readUInt32LE(21);
+        const w = (bits & 0x3FFF) + 1;
+        const h = ((bits >> 14) & 0x3FFF) + 1;
+        return { width: w, height: h };
+      }
+      if (chunk === 'VP8X' && b.length >= 30) {
+        const w = 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
+        const h = 1 + (b[27] | (b[28] << 8) | (b[29] << 16));
+        return { width: w, height: h };
+      }
+    }
+  } catch (e) { /* не удалось */ }
+  return null;
+}
+
+function tryBuildLibrary() {
+  try {
+    const r = build.buildLibrary();
+    return {
+      ok: true,
+      stats: r.stats,
+      errors: r.errors.map(([p, msg]) => ({ file: path.basename(p), message: msg })),
+    };
+  } catch (e) {
+    console.error('[buildLibrary] ERROR:', e);
+    return { ok: false, error: e.message, errors: [], stats: null };
+  }
+}
+
+function tryBuildNews() {
+  try {
+    const r = build.buildNews();
+    return {
+      ok: true,
+      stats: r.stats,
+      errors: r.errors.map(([p, msg]) => ({ file: path.basename(p), message: msg })),
+    };
+  } catch (e) {
+    console.error('[buildNews] ERROR:', e);
+    return { ok: false, error: e.message, errors: [], stats: null };
+  }
 }
 
 // ── Meta ───────────────────────────────────────────────────────────────────
@@ -87,10 +180,11 @@ app.get('/api/meta', (req, res) => {
   res.json({
     siteRoot: paths.SITE_ROOT,
     libraryDir: paths.LIBRARY_DIR,
+    newsDir: paths.NEWS_DIR,
     imagesDir: paths.IMAGES_DIR,
-    libraryJs: paths.LIBRARY_JS,
-    newsJs: paths.NEWS_JS,
-    filmsCount: store.listFilmFiles().length,
+    newsImagesDir: paths.NEWS_IMAGES_DIR,
+    filmsCount: store.listFilmFiles().filter(p => !build.isDraftFile(p)).length,
+    newsCount: store.listNewsFiles().filter(p => !build.isDraftFile(p)).length,
     hasLibraryJs: fs.existsSync(paths.LIBRARY_JS),
     hasNewsJs: fs.existsSync(paths.NEWS_JS),
   });
@@ -121,18 +215,13 @@ app.get('/api/films/:file', (req, res) => {
 app.post('/api/films', (req, res) => {
   try {
     const data = req.body || {};
-    const rawId = String(data.id || '').trim();
-    if (!rawId) return res.status(400).json({ error: 'Не указан id' });
-    const file = safeFileName(rawId);
-    if (!file) return res.status(400).json({ error: 'Некорректный id' });
-    const p = filmPath(file.endsWith('.json') ? file : file + '.json');
-    if (fs.existsSync(p)) return res.status(409).json({ error: 'Фильм с таким id уже существует' });
-    data.id = file.replace(/\.json$/, '');
+    const draftId = '_draft-' + Date.now();
+    const p = filmPath(draftId + '.json');
+    data.id = '';
     store.writeFilm(p, data);
-    res.status(201).json({ file: path.basename(p), data, folder: findImagesFolder(path.basename(p), data) });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+    const buildResult = tryBuildLibrary();
+    res.status(201).json({ file: path.basename(p), data, folder: draftId, build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.put('/api/films/:file', (req, res) => {
@@ -142,25 +231,49 @@ app.put('/api/films/:file', (req, res) => {
     const oldFile = path.basename(r.p);
     const data = req.body || {};
 
-    const newId = String(data.id || oldFile.replace(/\.json$/, '')).trim();
-    const newFile = safeFileName(newId) + '.json';
+    let newId = String(data.id || '').trim();
+    const isDraft = oldFile.startsWith('_draft-');
 
-    store.writeFilm(r.p, data);
+    if (!newId && (isDraft || !oldFile.replace(/\.json$/, '').trim())) {
+      newId = build.filmIdFromTitle(data.title || '');
+      if (!newId) newId = build.filmIdFromTitle(data.titleRu || '');
+      if (!newId) newId = build.slugify(data.titleRu || '');
+    }
+    if (!newId) newId = oldFile.replace(/\.json$/, '');
+    newId = safeFileName(newId);
+    if (!newId) return res.status(400).json({ error: 'Не удалось сформировать id' });
 
-    if (newFile !== oldFile) {
-      const newPath = filmPath(newFile);
-      if (fs.existsSync(newPath)) {
-        return res.status(409).json({ error: `Файл ${newFile} уже существует` });
-      }
-      moveFile(r.p, newPath);
-      data.id = newFile.replace(/\.json$/, '');
-      store.writeFilm(newPath, data);
+    let finalId = newId;
+    const existsOther = (candidate) => {
+      const candFile = candidate + '.json';
+      return candFile !== oldFile && fs.existsSync(filmPath(candFile));
+    };
+    if (existsOther(finalId)) finalId = build.uniqueId(finalId, existsOther);
+
+    const newFile = finalId + '.json';
+    data.id = finalId;
+
+    if (newFile === oldFile) {
+      store.writeFilm(r.p, data);
+      const buildResult = tryBuildLibrary();
+      return res.json({ file: oldFile, data, folder: findImagesFolder(oldFile, data), build: buildResult });
     }
 
-    res.json({ file: newFile, data, folder: findImagesFolder(newFile, data) });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+    const newPath = filmPath(newFile);
+    store.writeFilm(newPath, data);
+    if (fs.existsSync(r.p)) store.deleteFile(r.p);
+
+    if (isDraft) {
+      const draftFolder = path.join(paths.IMAGES_DIR, oldFile.replace(/\.json$/, ''));
+      const finalFolder = path.join(paths.IMAGES_DIR, finalId);
+      if (fs.existsSync(draftFolder) && !fs.existsSync(finalFolder)) {
+        try { fs.renameSync(draftFolder, finalFolder); } catch (e) { /* не критично */ }
+      }
+    }
+
+    const buildResult = tryBuildLibrary();
+    res.json({ file: newFile, data, folder: findImagesFolder(newFile, data), build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.delete('/api/films/:file', (req, res) => {
@@ -168,10 +281,9 @@ app.delete('/api/films/:file', (req, res) => {
     const p = filmPath(req.params.file);
     if (!fs.existsSync(p)) return res.status(404).json({ error: 'Фильм не найден' });
     store.deleteFilmFile(p);
-    res.json({ ok: true });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+    const buildResult = tryBuildLibrary();
+    res.json({ ok: true, build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 app.post('/api/films/:file/duplicate', (req, res) => {
@@ -179,55 +291,116 @@ app.post('/api/films/:file/duplicate', (req, res) => {
     const r = readFilmOr404(res, req.params.file);
     if (!r) return;
     const base = path.basename(r.p, '.json');
-    let n = 1;
-    let newId = `${base}-copy`;
-    while (fs.existsSync(filmPath(newId + '.json'))) {
-      n++;
-      newId = `${base}-copy-${n}`;
-    }
+    const newId = build.uniqueId(base + '-copy', c => fs.existsSync(filmPath(c + '.json')));
     const copy = JSON.parse(JSON.stringify(r.data));
     copy.id = newId;
     store.writeFilm(filmPath(newId + '.json'), copy);
-    res.status(201).json({ file: newId + '.json', data: copy, folder: findImagesFolder(newId + '.json', copy) });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
-});
-
-// ── Сборка library.js ──────────────────────────────────────────────────────
-app.post('/api/build', (req, res) => {
-  try {
-    const result = build.buildLibrary();
-    res.json({
-      stats: result.stats,
-      errors: result.errors.map(([p, msg]) => ({
-        file: path.basename(p),
-        message: msg,
-      })),
-    });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+    const buildResult = tryBuildLibrary();
+    res.status(201).json({ file: newId + '.json', data: copy, folder: findImagesFolder(newId + '.json', copy), build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Новости ────────────────────────────────────────────────────────────────
 app.get('/api/news', (req, res) => {
-  try {
-    res.json({ news: store.readNews() });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+  const files = store.listNewsFiles();
+  const out = files.map(p => {
+    const file = path.basename(p);
+    try { return { file, data: store.readNewsFile(p), error: null }; }
+    catch (e) { return { file, data: null, error: e.message }; }
+  });
+  res.json({ news: out });
 });
 
-app.put('/api/news', (req, res) => {
+app.get('/api/news/:file', (req, res) => {
+  const r = readNewsOr404(res, req.params.file);
+  if (!r) return;
+  res.json({ file: path.basename(r.p), data: r.data });
+});
+
+app.post('/api/news', (req, res) => {
   try {
-    const arr = Array.isArray(req.body) ? req.body : req.body?.news;
-    if (!Array.isArray(arr)) return res.status(400).json({ error: 'Ожидается массив новостей' });
-    store.writeNews(arr);
-    res.json({ news: arr });
-  } catch (e) {
-    res.status(500).json({ error: e.message });
-  }
+    const data = req.body || {};
+    const draftId = '_draft-' + Date.now();
+    const p = newsPath(draftId + '.json');
+    data.id = '';
+    data.date = String(data.date || new Date().toISOString().slice(0, 10)).trim();
+    data.title = String(data.title || '');
+    data.text = String(data.text || '');
+    data.tags = Array.isArray(data.tags) ? data.tags : [];
+    data.image = String(data.image || '');
+    data.link = String(data.link || '');
+    data.linkText = String(data.linkText || '');
+    store.writeNewsFile(p, data);
+    const buildResult = tryBuildNews();
+    res.status(201).json({ file: path.basename(p), data, build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.put('/api/news/:file', (req, res) => {
+  try {
+    const r = readNewsOr404(res, req.params.file);
+    if (!r) return;
+    const oldFile = path.basename(r.p);
+    const data = req.body || {};
+
+    let newId = String(data.id || '').trim();
+    const isDraft = oldFile.startsWith('_draft-');
+
+    if (!newId && isDraft) {
+      const date = String(data.date || new Date().toISOString().slice(0, 10)).trim();
+      newId = build.newsIdFrom(date, data.title || '');
+    }
+    if (!newId) newId = oldFile.replace(/\.json$/, '');
+    newId = safeFileName(newId);
+    if (!newId) return res.status(400).json({ error: 'Не удалось сформировать id' });
+
+    let finalId = newId;
+    const existsOther = (candidate) => {
+      const candFile = candidate + '.json';
+      return candFile !== oldFile && fs.existsSync(newsPath(candFile));
+    };
+    if (existsOther(finalId)) finalId = build.uniqueId(finalId, existsOther);
+
+    const newFile = finalId + '.json';
+    data.id = finalId;
+
+    if (newFile === oldFile) {
+      store.writeNewsFile(r.p, data);
+      const buildResult = tryBuildNews();
+      return res.json({ file: oldFile, data, build: buildResult });
+    }
+
+    const newPath = newsPath(newFile);
+    store.writeNewsFile(newPath, data);
+    if (fs.existsSync(r.p)) store.deleteNewsFile(r.p);
+
+    const buildResult = tryBuildNews();
+    res.json({ file: newFile, data, build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.delete('/api/news/:file', (req, res) => {
+  try {
+    const p = newsPath(req.params.file);
+    if (!fs.existsSync(p)) return res.status(404).json({ error: 'Новость не найдена' });
+    store.deleteNewsFile(p);
+    const buildResult = tryBuildNews();
+    res.json({ ok: true, build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/news/:file/duplicate', (req, res) => {
+  try {
+    const r = readNewsOr404(res, req.params.file);
+    if (!r) return;
+    const base = path.basename(r.p, '.json');
+    const newId = build.uniqueId(base + '-copy', c => fs.existsSync(newsPath(c + '.json')));
+    const copy = JSON.parse(JSON.stringify(r.data));
+    copy.id = newId;
+    store.writeNewsFile(newsPath(newId + '.json'), copy);
+    const buildResult = tryBuildNews();
+    res.status(201).json({ file: newId + '.json', data: copy, build: buildResult });
+  } catch (e) { res.status(500).json({ error: e.message }); }
 });
 
 // ── Загрузка картинок ──────────────────────────────────────────────────────
@@ -238,9 +411,7 @@ const upload = multer({
 
 app.post('/api/upload/:file', (req, res) => {
   upload.array('files', 20)(req, res, (err) => {
-    if (err) {
-      return res.status(400).json({ error: 'Ошибка multer: ' + err.message, code: err.code || 'MULTER' });
-    }
+    if (err) return res.status(400).json({ error: 'Ошибка multer: ' + err.message, code: err.code || 'MULTER' });
     try {
       const p = filmPath(req.params.file);
       let data = null;
@@ -250,22 +421,44 @@ app.post('/api/upload/:file', (req, res) => {
       const targetDir = path.join(paths.IMAGES_DIR, folder);
       ensureDir(targetDir);
 
-      const saved = (req.files || []).map(f => {
+      const saved = [];
+      const sizes = [];
+
+      (req.files || []).forEach(f => {
         const name = safeFileName(f.originalname);
+        const dim = readImageSize(f.path);
         const dest = path.join(targetDir, name);
         moveFile(f.path, dest);
-        return name;
+        saved.push(name);
+        if (dim) sizes.push({ name, width: dim.width, height: dim.height });
       });
 
-      res.json({ uploaded: saved, folder });
+      res.json({ uploaded: saved, folder, sizes });
     } catch (e) {
       res.status(500).json({ error: 'Не удалось сохранить файлы: ' + e.message, code: e.code || 'SAVE' });
     }
   });
 });
 
+app.post('/api/upload-news', (req, res) => {
+  upload.array('files', 10)(req, res, (err) => {
+    if (err) return res.status(400).json({ error: 'Ошибка multer: ' + err.message, code: err.code || 'MULTER' });
+    try {
+      ensureDir(paths.NEWS_IMAGES_DIR);
+      const saved = (req.files || []).map(f => {
+        const name = safeFileName(f.originalname);
+        moveFile(f.path, path.join(paths.NEWS_IMAGES_DIR, name));
+        return name;
+      });
+      res.json({ uploaded: saved });
+    } catch (e) {
+      res.status(500).json({ error: 'Не удалось сохранить картинки новостей: ' + e.message, code: e.code || 'SAVE' });
+    }
+  });
+});
+
 // ── Предпросмотр ───────────────────────────────────────────────────────────
-function previewShell(title, bodyHtml, extraHead = '') {
+function previewShell(title, bodyHtml) {
   return `<!DOCTYPE html>
 <html lang="ru">
 <head>
@@ -274,7 +467,6 @@ function previewShell(title, bodyHtml, extraHead = '') {
 <title>${title}</title>
 <link rel="stylesheet" href="/site/css/style.css">
 <link rel="stylesheet" href="/site/css/remasters.css">
-${extraHead}
 </head>
 <body>
 ${bodyHtml}
@@ -286,7 +478,7 @@ function escHtml(s) {
   return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function previewFilmBody(movie, backLabel = 'Назад') {
+function previewFilmBody(movie) {
   const descHtml = (movie.description || '')
     .split('\n').map(l => l.trim()).filter(Boolean)
     .map(l => `<p class="desc movie-desc">${escHtml(l)}</p>`).join('');
@@ -325,7 +517,7 @@ function previewFilmBody(movie, backLabel = 'Назад') {
   return `<div class="page">
     <a class="movie-back" href="#" onclick="window.close();return false;">
       <svg viewBox="0 0 24 24"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>
-      <span>${escHtml(backLabel)}</span>
+      <span>Назад</span>
     </a>
     <div class="movie-hero">
       <div class="movie-poster"><img src="/site/${escHtml(movie.poster || '')}" alt="Постер"></div>
@@ -370,39 +562,7 @@ app.get('/preview/film/:file', (req, res) => {
     const movie = store.readFilm(p);
     resolveMovieImages(path.basename(p), movie);
     res.send(previewShell(`${escHtml(movie.titleRu || movie.id)} — предпросмотр`, previewFilmBody(movie)));
-  } catch (e) {
-    res.status(500).send('Ошибка предпросмотра: ' + e.message);
-  }
-});
-
-app.get('/preview/card/:file', (req, res) => {
-  try {
-    const p = filmPath(req.params.file);
-    if (!fs.existsSync(p)) return res.status(404).send('Фильм не найден');
-    const movie = store.readFilm(p);
-    resolveMovieImages(path.basename(p), movie);
-    const cardHtml = `<div class="remaster-list" style="max-width:820px;margin:40px auto;padding:0 20px">
-      <article class="remaster-card">
-        <a class="remaster-poster"><img src="/site/${escHtml(movie.poster || '')}" alt="Постер"></a>
-        <div class="remaster-info">
-          <h3 class="remaster-title">${escHtml(movie.titleRu || '')}</h3>
-          <div class="remaster-title-ru">${escHtml(movie.title || '')}</div>
-          ${movie.quality ? `<div class="remaster-quality">Качество: ${escHtml(movie.quality)}</div>` : ''}
-          <div class="remaster-meta">
-            <span class="remaster-tag year">${escHtml(movie.year || '')}</span>
-            ${(movie.genres || []).map(g => `<span class="remaster-tag">${escHtml(g)}</span>`).join('')}
-          </div>
-          <p class="desc remaster-desc">${escHtml(movie.description || '')}</p>
-          <div class="remaster-actions">
-            <span class="btn btn-more">Подробнее</span>
-          </div>
-        </div>
-      </article>
-    </div>`;
-    res.send(previewShell(`${escHtml(movie.titleRu || movie.id)} — карточка`, cardHtml));
-  } catch (e) {
-    res.status(500).send('Ошибка предпросмотра: ' + e.message);
-  }
+  } catch (e) { res.status(500).send('Ошибка предпросмотра: ' + e.message); }
 });
 
 app.listen(PORT, () => {

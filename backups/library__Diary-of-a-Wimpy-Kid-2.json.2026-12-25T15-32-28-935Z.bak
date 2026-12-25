@@ -1,0 +1,67 @@
+{
+  "id": "Diary-of-a-Wimpy-Kid-2",
+  "title": "Diary of a Wimpy Kid",
+  "titleRu": "Дневник слабака",
+  "year": "2010",
+  "quality": "UHD 2160p",
+  "remaster": true,
+  "country": [
+    "США",
+    "Великобритания"
+  ],
+  "genres": [
+    "Драма",
+    "Комедия",
+    "Семейный"
+  ],
+  "director": [
+    "Тор Фройденталь"
+  ],
+  "actors": [
+    "Закари Гордан",
+    "Роберт Капрон",
+    "Рэйчел Харрис",
+    "Стив Зан",
+    "Коннор Филдинг",
+    "Оуэн Филдинг",
+    "Девон Бостик",
+    "Хлоя Грейс Морец",
+    "Каран Брэр",
+    "Грэйсон Расселл"
+  ],
+  "description": "Экранизация популярной серии книг Джеффа Кинни, повествующей о приключениях вполне себе среднего ученика такой же средней школы, Грега Хеффли и его лучшего друга Роули Джефферсона.",
+  "poster": "Diary-Of-A-Wimpy-Kid-Poster.webp",
+  "screenshots": [
+    "Diary-Of-A-Wimpy-Kid-1.webp",
+    "Diary-Of-A-Wimpy-Kid-2.webp",
+    "Diary-Of-A-Wimpy-Kid-3.webp",
+    "Diary-Of-A-Wimpy-Kid-4.webp"
+  ],
+  "rutracker": "",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1897163",
+  "video": {
+    "resolution": "3840x2072",
+    "codec": "H.265 HEVC",
+    "colorSpace": "BT.709",
+    "hdr": "SDR",
+    "bitrate": "16.3 Mbps"
+  },
+  "audio": [
+    {
+      "codec": "AC-3",
+      "bitrate": 384,
+      "channels": 6,
+      "dubType": "Многоголосый",
+      "dubStudio": "Пифагор",
+      "language": "Russian"
+    },
+    {
+      "codec": "OPUS",
+      "bitrate": 320,
+      "channels": 6,
+      "dubType": "Оригинал",
+      "dubStudio": "",
+      "language": "English"
+    }
+  ]
+}

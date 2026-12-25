@@ -1,0 +1,17 @@
+{
+  "id": "Pee-wee",
+  "title": "Pee-wee's Big Adventure",
+  "titleRu": "Большое приключение Пи-Ви",
+  "year": "1985",
+  "quality": "UHD 2160p",
+  "remaster": true,
+  "country": ["США"],
+  "genres": ["Комедия", "Приключения", "Семейный"],
+  "director": ["Тим Бёртон"],
+  "actors": ["Джадд Омен", "Элизабет Дэйли", "Грегори Браун", "Старлетта Дюпуа", "Дэймон Мартин", "Питер Луни", "Дэвид Глассер", "Билл Кэйбл", "Марк Эверетт", "Пол Рубенс"],
+  "description": "Пи-Ви, симпатичнейший бездельник, отправляется в дорогу, где ему предстоит встретить самых неожиданных людей: жуликов, хулиганов, ковбоев, экстравагантных официанток и многих других...",
+  "poster": "Pee-Wee-Big-Adventure-Poster.webp",
+  "screenshots": ["Pee-Wee-Big-Adventure 1.webp", "Pee-Wee-Big-Adventure 2.webp", "Pee-Wee-Big-Adventure 3.webp", "Pee-Wee-Big-Adventure 4.webp"],
+  "rutracker": "",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1784480"
+}

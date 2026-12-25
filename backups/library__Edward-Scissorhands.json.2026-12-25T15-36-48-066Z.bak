@@ -1,0 +1,48 @@
+{
+  "id": "Edward-Scissorhands",
+  "title": "Edward Scissorhands",
+  "titleRu": "Эдвард руки-ножницы",
+  "year": "1990",
+  "quality": "UHD 2160p",
+  "remaster": true,
+  "country": [
+    "США"
+  ],
+  "genres": [
+    "Фэнтези",
+    "Драма",
+    "Мелодрама"
+  ],
+  "director": [
+    "Тим Бёртон"
+  ],
+  "actors": [
+    "Джонни Депп",
+    "Вайнона Райдер",
+    "Дайэнн Уист",
+    "Алан Аркин",
+    "Энтони Майкл Холл",
+    "Роберт Оливери",
+    "Кончата Феррелл",
+    "Кэролайн Аарон",
+    "Дик Энтони Уильямс"
+  ],
+  "description": "Старый и одинокий учёный создал человеческое существо. Но не успел доделать его до конца и умер. У сотворённого им молодого человека не хватает рук — вместо них у него нечто вроде ножниц, и он вынужден жить в заброшенном доме в полном одиночестве. Однажды его обнаруживает женщина-коммивояжер и берет к себе жить. В новом доме Эдвард пытается социализироваться.",
+  "poster": "Edward-Scissorhands-Poster.webp",
+  "screenshots": [
+    "Edward-Scissorhands-1.webp",
+    "Edward-Scissorhands-2.webp",
+    "Edward-Scissorhands-3.webp",
+    "Edward-Scissorhands-4.webp"
+  ],
+  "rutracker": "",
+  "nnmclub": "https://nnmclub.to/forum/viewtopic.php?t=1865022",
+  "video": {
+    "resolution": "",
+    "codec": "",
+    "colorSpace": "",
+    "hdr": "",
+    "bitrate": ""
+  },
+  "audio": []
+}
