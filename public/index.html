@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>remaster-admin</title>
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">remaster-admin</div>
+  <div class="tabs">
+    <button class="tab active" data-tab="films">Фильмы</button>
+    <button class="tab" data-tab="news">Новости</button>
+  </div>
+  <div class="topbar-right">
+    <span id="site-path" class="muted"></span>
+    <button id="btn-build" class="btn btn-accent">Собрать library.js</button>
+    <button id="btn-theme" class="btn">Тема</button>
+  </div>
+</header>
+
+<main class="layout">
+  <aside class="sidebar">
+    <div class="sidebar-head">
+      <input id="f-search" type="text" placeholder="Поиск по названию/id..." class="input">
+      <button id="btn-new" class="btn btn-accent">+ Фильм</button>
+    </div>
+    <div class="sidebar-filters">
+      <select id="f-remaster" class="input">
+        <option value="">Все</option>
+        <option value="true">Только ремастеры</option>
+        <option value="false">Только библиотека</option>
+      </select>
+      <select id="f-sort" class="input">
+        <option value="id">По id</option>
+        <option value="titleRu">По названию</option>
+        <option value="year">По году</option>
+      </select>
+    </div>
+    <div id="film-list" class="film-list"></div>
+    <div class="sidebar-foot">
+      <span id="film-count" class="muted"></span>
+    </div>
+  </aside>
+
+  <section class="editor">
+    <div id="editor-empty" class="empty">
+      <p>Выберите фильм слева или создайте новый.</p>
+    </div>
+
+    <form id="film-form" class="film-form" hidden>
+      <div class="form-head">
+        <h2 id="form-title">Редактирование</h2>
+        <div class="form-actions">
+          <button type="button" id="btn-preview" class="btn">Предпросмотр</button>
+          <button type="button" id="btn-duplicate" class="btn">Дублировать</button>
+          <button type="button" id="btn-delete" class="btn btn-danger">Удалить</button>
+          <button type="submit" class="btn btn-accent">Сохранить</button>
+        </div>
+      </div>
+
+      <div id="form-error" class="error" hidden></div>
+
+      <div class="grid-2">
+        <label class="field"><span>id (имя файла)</span><input name="id" class="input" required></label>
+        <label class="field"><span>Год</span><input name="year" class="input"></label>
+        <label class="field"><span>Название (titleRu)</span><input name="titleRu" class="input"></label>
+        <label class="field"><span>Оригинальное (title)</span><input name="title" class="input"></label>
+        <label class="field"><span>Качество (quality)</span>
+          <select name="quality" class="input">
+            <option value="">— не указано —</option>
+            <option value="FullHD 1080p">FullHD 1080p</option>
+            <option value="UHD 2160p">UHD 2160p</option>
+          </select>
+        </label>
+        <label class="field checkbox"><span>Ремастер</span><input type="checkbox" name="remaster"></label>
+      </div>
+
+      <label class="field"><span>Описание</span><textarea name="description" class="input" rows="4"></textarea></label>
+
+      <div class="grid-2">
+        <label class="field"><span>Страны (через запятую)</span><input name="country" class="input"></label>
+        <label class="field"><span>Жанры (через запятую)</span><input name="genres" class="input"></label>
+        <label class="field"><span>Режиссёры (через запятую)</span><input name="director" class="input"></label>
+        <label class="field"><span>Актёры (через запятую)</span><input name="actors" class="input"></label>
+      </div>
+
+      <h3>Постер и скриншоты</h3>
+      <label class="field"><span>Постер (путь)</span><input name="poster" class="input"></label>
+      <label class="field"><span>Скриншоты (по одному пути на строку)</span><textarea name="screenshots" class="input" rows="4"></textarea></label>
+      <div class="upload-row">
+        <input type="file" id="upload-files" multiple accept="image/*">
+        <button type="button" id="btn-upload" class="btn">Загрузить в папку фильма</button>
+      </div>
+
+      <h3>Видео</h3>
+      <div class="grid-2">
+        <label class="field"><span>Разрешение</span><input name="video.resolution" class="input"></label>
+        <label class="field"><span>Кодек</span><input name="video.codec" class="input"></label>
+        <label class="field"><span>Битрейт</span><input name="video.bitrate" class="input"></label>
+        <label class="field"><span>Цветовое пространство</span><input name="video.colorSpace" class="input"></label>
+        <label class="field"><span>HDR</span><input name="video.hdr" class="input"></label>
+      </div>
+
+      <h3>Аудио</h3>
+      <div id="audio-list" class="audio-list"></div>
+      <button type="button" id="btn-add-audio" class="btn">+ Дорожка</button>
+
+      <h3>Трекеры</h3>
+      <div class="grid-2">
+        <label class="field"><span>rutracker</span><input name="rutracker" class="input"></label>
+        <label class="field"><span>nnmclub</span><input name="nnmclub" class="input"></label>
+      </div>
+    </form>
+
+    <div id="news-section" class="news-section" hidden>
+      <div class="form-head">
+        <h2>Новости</h2>
+        <div class="form-actions">
+          <button id="btn-news-add" class="btn btn-accent">+ Новость</button>
+          <button id="btn-news-save" class="btn">Сохранить новости</button>
+        </div>
+      </div>
+      <div id="news-list" class="news-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="toast" class="toast"></div>
+
+<script src="app.js"></script>
+</body>
+</html>
