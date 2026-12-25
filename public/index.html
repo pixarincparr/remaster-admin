@@ -22,7 +22,6 @@
 </header>
 
 <main class="layout">
-  <!-- ЛЕВАЯ КОЛОНКА: список фильмов -->
   <aside class="sidebar">
     <div class="sidebar-head">
       <input id="f-search" type="text" placeholder="Поиск по названию/id..." class="input">
@@ -46,10 +45,7 @@
     </div>
   </aside>
 
-  <!-- ПРАВАЯ КОЛОНКА -->
   <section class="editor">
-
-    <!-- ПАНЕЛЬ 1: ФИЛЬМЫ -->
     <div id="pane-films">
       <div id="editor-empty" class="empty">
         <p>Выберите фильм слева или создайте новый.</p>
@@ -70,7 +66,7 @@
 
         <div class="grid-2">
           <label class="field"><span>id (имя файла)</span><input name="id" class="input" required></label>
-          <label class="field"><span>Год</span><input name="year" class="input"></label>
+          <label class="field"><span>Год</span><input name="year" type="number" min="1888" max="2100" class="input"></label>
           <label class="field"><span>Название (titleRu)</span><input name="titleRu" class="input"></label>
           <label class="field"><span>Оригинальное (title)</span><input name="title" class="input"></label>
           <label class="field"><span>Качество (quality)</span>
@@ -93,20 +89,73 @@
         </div>
 
         <h3>Постер и скриншоты</h3>
+
         <label class="field"><span>Постер (имя файла)</span><input name="poster" class="input"></label>
+        <div class="upload-row">
+          <input type="file" id="upload-poster-file" accept="image/*">
+          <button type="button" id="btn-upload-poster" class="btn">Загрузить постер</button>
+        </div>
+        <div id="poster-preview" class="poster-preview"></div>
+
         <label class="field"><span>Скриншоты (по одному имени файла на строку)</span><textarea name="screenshots" class="input" rows="4"></textarea></label>
         <div class="upload-row">
           <input type="file" id="upload-files" multiple accept="image/*">
-          <button type="button" id="btn-upload" class="btn">Загрузить в папку фильма</button>
+          <button type="button" id="btn-upload" class="btn">Загрузить скриншоты</button>
         </div>
+        <div id="shots-preview" class="shots-preview"></div>
 
         <h3>Видео</h3>
         <div class="grid-2">
-          <label class="field"><span>Разрешение</span><input name="video.resolution" class="input"></label>
-          <label class="field"><span>Кодек</span><input name="video.codec" class="input"></label>
-          <label class="field"><span>Битрейт</span><input name="video.bitrate" class="input"></label>
-          <label class="field"><span>Цветовое пространство</span><input name="video.colorSpace" class="input"></label>
-          <label class="field"><span>HDR</span><input name="video.hdr" class="input"></label>
+          <label class="field"><span>Разрешение</span><input name="video.resolution" class="input" placeholder="3840x1600"></label>
+
+          <label class="field"><span>Кодек</span>
+            <select name="video.codec" id="video-codec" class="input">
+              <option value="">— не указано —</option>
+              <option value="H.265 HEVC">H.265 HEVC</option>
+              <option value="H.264 AVC">H.264 AVC</option>
+              <option value="AV1">AV1</option>
+              <option value="VP9">VP9</option>
+              <option value="MPEG-2">MPEG-2</option>
+              <option value="VC-1">VC-1</option>
+              <option value="XviD">XviD</option>
+              <option value="DivX">DivX</option>
+              <option value="MPEG-4">MPEG-4</option>
+            </select>
+          </label>
+
+          <label class="field"><span>Битрейт</span>
+            <div class="input-group">
+              <input name="video.bitrate.value" type="number" step="0.1" min="0" class="input" placeholder="12.2">
+              <select name="video.bitrate.unit" class="input input-unit">
+                <option value="kbps">kbps</option>
+                <option value="Mbps">Mbps</option>
+                <option value="Gbps">Gbps</option>
+              </select>
+            </div>
+          </label>
+
+          <label class="field"><span>Цветовое пространство</span>
+            <select name="video.colorSpace" id="video-colorspace" class="input">
+              <option value="">— не указано —</option>
+              <option value="BT.709">BT.709</option>
+              <option value="BT.2020">BT.2020</option>
+              <option value="BT.601">BT.601</option>
+              <option value="DCI-P3">DCI-P3</option>
+              <option value="sRGB">sRGB</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field">
+          <span>Цветовой диапазон (можно несколько)</span>
+          <div id="video-hdr-checks" class="checks">
+            <label class="check"><input type="checkbox" value="SDR"> SDR</label>
+            <label class="check"><input type="checkbox" value="HDR10"> HDR10</label>
+            <label class="check"><input type="checkbox" value="HDR10+"> HDR10+</label>
+            <label class="check"><input type="checkbox" value="Dolby Vision"> Dolby Vision</label>
+            <label class="check"><input type="checkbox" value="HLG"> HLG</label>
+          </div>
+          <input type="hidden" name="video.hdr" id="video-hdr-value">
         </div>
 
         <h3>Аудио</h3>
@@ -121,7 +170,6 @@
       </form>
     </div>
 
-    <!-- ПАНЕЛЬ 2: НОВОСТИ (отдельно от формы фильма) -->
     <div id="pane-news" style="display:none">
       <div class="form-head">
         <h2>Новости</h2>
@@ -132,7 +180,6 @@
       </div>
       <div id="news-list" class="news-list"></div>
     </div>
-
   </section>
 </main>
 

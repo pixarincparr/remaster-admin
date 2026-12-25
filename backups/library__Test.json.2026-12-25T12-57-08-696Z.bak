@@ -1,0 +1,25 @@
+{
+  "id": "Test",
+  "title": "1",
+  "titleRu": "11",
+  "year": "1990",
+  "description": "",
+  "rutracker": "",
+  "nnmclub": "",
+  "poster": "",
+  "quality": "",
+  "country": [],
+  "genres": [],
+  "director": [],
+  "actors": [],
+  "screenshots": [],
+  "remaster": false,
+  "video": {
+    "resolution": "",
+    "codec": "",
+    "colorSpace": "",
+    "hdr": "",
+    "bitrate": ""
+  },
+  "audio": []
+}
