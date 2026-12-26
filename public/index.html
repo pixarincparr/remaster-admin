@@ -78,11 +78,11 @@
 
         <div class="grid-2">
           <label class="field"><span>id (имя файла, можно оставить пустым — сформируется при сохранении)</span><input name="id" class="input" placeholder="A-Bugs-Life"></label>
-          <label class="field"><span>Год</span><input name="year" type="number" min="1888" max="2100" class="input"></label>
-          <label class="field"><span>Название (titleRu)</span><input name="titleRu" class="input"></label>
+          <label class="field"><span>Год</span><input name="year" type="number" min="1888" max="2100" class="input" required></label>
+          <label class="field"><span>Название (titleRu)</span><input name="titleRu" class="input" required></label>
           <label class="field"><span>Оригинальное (title)</span><input name="title" class="input"></label>
           <label class="field"><span>Качество (quality)</span>
-            <select name="quality" class="input">
+            <select name="quality" class="input" required>
               <option value="">— не указано —</option>
               <option value="FullHD 1080p">FullHD 1080p</option>
               <option value="UHD 2160p">UHD 2160p</option>
@@ -91,25 +91,25 @@
           <label class="field checkbox"><span>Ремастер</span><input type="checkbox" name="remaster"></label>
         </div>
 
-        <label class="field"><span>Описание</span><textarea name="description" class="input" rows="4"></textarea></label>
+        <label class="field"><span>Описание</span><textarea name="description" class="input" rows="4" required></textarea></label>
 
         <div class="grid-2">
-          <label class="field"><span>Страны (через запятую)</span><input name="country" class="input"></label>
-          <label class="field"><span>Жанры (через запятую)</span><input name="genres" class="input"></label>
-          <label class="field"><span>Режиссёры (через запятую)</span><input name="director" class="input"></label>
-          <label class="field"><span>Актёры (через запятую)</span><input name="actors" class="input"></label>
+          <label class="field"><span>Страны (через запятую)</span><input name="country" class="input" required></label>
+          <label class="field"><span>Жанры (через запятую)</span><input name="genres" class="input" required></label>
+          <label class="field"><span>Режиссёры (через запятую)</span><input name="director" class="input" required></label>
+          <label class="field"><span>Актёры (через запятую)</span><input name="actors" class="input" required></label>
         </div>
 
         <h3>Постер и скриншоты</h3>
 
-        <label class="field"><span>Постер (имя файла)</span><input name="poster" class="input"></label>
+        <label class="field"><span>Постер (имя файла)</span><input name="poster" class="input" required></label>
         <div class="upload-row">
           <input type="file" id="upload-poster-file" accept="image/*">
           <button type="button" id="btn-upload-poster" class="btn">Загрузить постер</button>
         </div>
         <div id="poster-preview" class="poster-preview"></div>
 
-        <label class="field"><span>Скриншоты (по одному имени файла на строку)</span><textarea name="screenshots" class="input" rows="4"></textarea></label>
+        <label class="field"><span>Скриншоты (по одному имени файла на строку)</span><textarea name="screenshots" class="input" rows="4" required></textarea></label>
         <div class="upload-row">
           <input type="file" id="upload-files" multiple accept="image/*">
           <button type="button" id="btn-upload" class="btn">Загрузить скриншоты</button>
@@ -121,14 +121,14 @@
           <div class="field">
             <span>Разрешение</span>
             <div class="input-group">
-              <input name="video.resolution.width" type="number" min="1" step="1" class="input" placeholder="3840">
+              <input name="video.resolution.width" type="number" min="1" step="1" class="input" required>
               <span class="input-unit input-unit-x">x</span>
-              <input name="video.resolution.height" type="number" min="1" step="1" class="input" placeholder="1600">
+              <input name="video.resolution.height" type="number" min="1" step="1" class="input" required>
             </div>
           </div>
 
           <label class="field"><span>Кодек</span>
-            <select name="video.codec" id="video-codec" class="input">
+            <select name="video.codec" id="video-codec" class="input" required>
               <option value="">— не указано —</option>
               <option value="H.265 HEVC">H.265 HEVC</option>
               <option value="H.264 AVC">H.264 AVC</option>
@@ -144,17 +144,16 @@
 
           <label class="field"><span>Битрейт</span>
             <div class="input-group">
-              <input name="video.bitrate.value" type="number" step="0.1" min="0" class="input" placeholder="12.2">
-              <select name="video.bitrate.unit" class="input input-unit">
+              <input name="video.bitrate.value" type="number" step="0.1" min="0" class="input" required>
+              <select name="video.bitrate.unit" class="input input-unit" required>
                 <option value="kbps">kbps</option>
                 <option value="Mbps">Mbps</option>
-                <option value="Gbps">Gbps</option>
               </select>
             </div>
           </label>
 
           <label class="field"><span>Цветовое пространство</span>
-            <select name="video.colorSpace" id="video-colorspace" class="input">
+            <select name="video.colorSpace" id="video-colorspace" class="input" required>
               <option value="">— не указано —</option>
               <option value="BT.709">BT.709</option>
               <option value="BT.2020">BT.2020</option>
@@ -208,25 +207,25 @@
         <div id="news-form-error" class="error" hidden></div>
 
         <div class="grid-2">
-          <label class="field"><span>id (можно пустым — сформируется при сохранении)</span><input name="id" class="input" placeholder="2026-12-02-zapusk-sayta"></label>
-          <label class="field"><span>Дата (YYYY-MM-DD)</span><input name="date" type="date" class="input"></label>
+          <label class="field"><span>id (можно пустым — сформируется при сохранении)</span><input name="id" class="input"></label>
+          <label class="field"><span>Дата (YYYY-MM-DD)</span><input name="date" type="date" class="input" required></label>
         </div>
 
-        <label class="field"><span>Заголовок</span><input name="title" class="input"></label>
-        <label class="field"><span>Текст</span><textarea name="text" class="input" rows="6"></textarea></label>
-        <label class="field"><span>Теги (через запятую)</span><input name="tags" class="input"></label>
+        <label class="field"><span>Заголовок</span><input name="title" class="input" required></label>
+        <label class="field"><span>Текст</span><textarea name="text" class="input" rows="6" required></textarea></label>
+        <label class="field"><span>Теги (через запятую)</span><input name="tags" class="input" required></label>
 
         <h3>Картинка</h3>
         <label class="field"><span>Картинка (имя файла)</span><input name="image" class="input"></label>
         <div class="upload-row">
-          <input type="file" id="upload-news-image-file" accept="image/*">
+          <input type="file" id="upload-news-image-file" accept="image/*" required>
           <button type="button" id="btn-upload-news-image" class="btn">Загрузить картинку</button>
         </div>
         <div id="news-image-preview" class="poster-preview"></div>
 
         <div class="grid-2">
-          <label class="field"><span>Ссылка (link)</span><input name="link" class="input"></label>
-          <label class="field"><span>Текст ссылки (linkText)</span><input name="linkText" class="input"></label>
+          <label class="field"><span>Ссылка</span><input name="link" class="input"></label>
+          <label class="field"><span>Текст ссылки</span><input name="linkText" class="input"></label>
         </div>
       </form>
     </div>

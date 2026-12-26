@@ -364,25 +364,25 @@ function audioRow(track, i) {
     <div class="audio-head"><span>Дорожка ${i + 1}</span><button type="button" class="btn btn-danger btn-remove-audio">Удалить</button></div>
     <div class="grid-2">
       <label class="field"><span>Кодек</span>
-        <select class="input" data-a="codec">${optionsHtml(AUDIO_CODECS, t.codec)}</select>
+        <select class="input" data-a="codec" required>${optionsHtml(AUDIO_CODECS, t.codec)}</select>
       </label>
       <label class="field"><span>Битрейт</span>
         <div class="input-group">
-          <input class="input" data-a="bitrate" type="number" min="0" step="1" value="${esc(bitrateNum)}" placeholder="448">
+          <input class="input" data-a="bitrate" type="number" min="0" step="1" value="${esc(bitrateNum)}" required>
           <span class="input-unit input-unit-fixed">kbps</span>
         </div>
       </label>
       <label class="field"><span>Каналов (1–10)</span>
-        <input class="input" data-a="channels" type="number" min="1" max="10" step="1" value="${esc(channelsVal)}">
+        <input class="input" data-a="channels" type="number" min="1" max="10" step="1" value="${esc(channelsVal)}" required>
       </label>
       <label class="field"><span>Тип дубляжа</span>
-        <select class="input" data-a="dubType">${optionsHtml(DUB_TYPES, t.dubType)}</select>
+        <select class="input" data-a="dubType" required>${optionsHtml(DUB_TYPES, t.dubType)}</select>
       </label>
       <label class="field"><span>Студия</span>
         <input class="input" data-a="dubStudio" value="${esc(t.dubStudio ?? '')}">
       </label>
       <label class="field"><span>Язык</span>
-        <select class="input" data-a="language">${optionsHtml(LANGUAGES, t.language)}</select>
+        <select class="input" data-a="language" required>${optionsHtml(LANGUAGES, t.language)}</select>
       </label>
     </div>`;
   div.querySelector('.btn-remove-audio')?.addEventListener('click', () => div.remove());
