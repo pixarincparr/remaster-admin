@@ -29,8 +29,8 @@
       <div class="sidebar-sub">
         <div class="sidebar-filters">
           <select id="f-remaster" class="input">
-            <option value="true">Ремастеры</option>
             <option value="false">Библиотека</option>
+            <option value="true">Ремастеры</option>         
           </select>
           <select id="f-sort" class="input">
             <option value="id">По id</option>
@@ -79,9 +79,9 @@
         <div class="grid-2">
           <label class="field"><span>id (имя файла, можно оставить пустым — сформируется при сохранении)</span><input name="id" class="input" placeholder="A-Bugs-Life"></label>
           <label class="field"><span>Год</span><input name="year" type="number" min="1888" max="2100" class="input" required></label>
-          <label class="field"><span>Название (titleRu)</span><input name="titleRu" class="input" required></label>
-          <label class="field"><span>Оригинальное (title)</span><input name="title" class="input"></label>
-          <label class="field"><span>Качество (quality)</span>
+          <label class="field"><span>Название на русском</span><input name="titleRu" class="input" required></label>
+          <label class="field"><span>Оригинальное название</span><input name="title" class="input" required></label>
+          <label class="field"><span>Качество</span>
             <select name="quality" class="input" required>
               <option value="">— не указано —</option>
               <option value="FullHD 1080p">FullHD 1080p</option>
@@ -94,10 +94,34 @@
         <label class="field"><span>Описание</span><textarea name="description" class="input" rows="4" required></textarea></label>
 
         <div class="grid-2">
-          <label class="field"><span>Страны (через запятую)</span><input name="country" class="input" required></label>
-          <label class="field"><span>Жанры (через запятую)</span><input name="genres" class="input" required></label>
-          <label class="field"><span>Режиссёры (через запятую)</span><input name="director" class="input" required></label>
-          <label class="field"><span>Актёры (через запятую)</span><input name="actors" class="input" required></label>
+          <div class="field">
+            <div class="field-head">
+              <span>Страны (через запятую)</span>
+              <button type="button" class="btn btn-mini" data-norm="country" title="Нормализовать список">Норм.</button>
+            </div>
+            <input name="country" class="input" required>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <span>Жанры (через запятую)</span>
+              <button type="button" class="btn btn-mini" data-norm="genres" title="Нормализовать список">Норм.</button>
+            </div>
+            <input name="genres" class="input" required>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <span>Режиссёры (через запятую)</span>
+              <button type="button" class="btn btn-mini" data-norm="director" title="Нормализовать список">Норм.</button>
+            </div>
+            <input name="director" class="input" required>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <span>Актёры (через запятую)</span>
+              <button type="button" class="btn btn-mini" data-norm="actors" title="Нормализовать список">Норм.</button>
+            </div>
+            <input name="actors" class="input" required>
+          </div>
         </div>
 
         <h3>Постер и скриншоты</h3>

@@ -37,6 +37,68 @@ async function api(url, opts = {}) {
   return data;
 }
 
+// ── Нормализация списков ──────────────────────────────────────────────────
+
+// Заглавная первая буква каждого слова (учитывает дефис: "луи-дрейфус" → "Луи-Дрейфус")
+function titleCaseWords(str) {
+  return String(str || '')
+    .toLowerCase()
+    .replace(/(^|[\s\-–—])([a-zа-яё])/g, (m, sep, ch) => sep + ch.toUpperCase());
+}
+
+// Убирает дубли без учёта регистра
+function uniqCaseInsensitive(arr) {
+  const seen = new Set();
+  const out = [];
+  for (const v of arr) {
+    const key = String(v).toLowerCase().trim();
+    if (!key || seen.has(key)) continue;
+    seen.add(key);
+    out.push(v);
+  }
+  return out;
+}
+
+// Страны/жанры: "сша япония" / "сша,япония" → "США, Япония"
+function normalizeCountryOrGenre(str) {
+  const parts = String(str || '')
+    .replace(/[;,]/g, ' ')
+    .split(/\s+/)
+    .map(s => s.trim())
+    .filter(Boolean);
+  return uniqCaseInsensitive(parts.map(titleCaseWords)).join(', ');
+}
+
+// Люди (режиссёры и актёры):
+// - если есть запятые/переносы — каждый элемент отдельно;
+// - если сплошная строка без разделителей — режем на пары слов (Имя Фамилия);
+// - всё соединяем через ", ".
+function normalizePeople(str) {
+  const raw = String(str || '').trim();
+  if (!raw) return '';
+
+  const hasDelims = /[,;\r\n]/.test(raw);
+  let chunks = [];
+
+  if (hasDelims) {
+    chunks = raw.split(/[\r\n,;]+/)
+      .map(s => s.replace(/\s+/g, ' ').trim())
+      .filter(Boolean);
+  } else {
+    const words = raw.split(/\s+/).filter(Boolean);
+    for (let i = 0; i < words.length; i += 2) {
+      chunks.push(words.slice(i, i + 2).join(' '));
+    }
+  }
+
+  const formatted = chunks.map(p => {
+    const words = p.split(' ').filter(Boolean);
+    return words.map(w => titleCaseWords(w)).join(' ');
+  });
+
+  return uniqCaseInsensitive(formatted).join(', ');
+}
+
 // ── Тема ──────────────────────────────────────────────────────────────────
 function applyTheme(t) { document.body.classList.toggle('light', t === 'light'); }
 const savedTheme = localStorage.getItem('adminTheme') || 'dark';
@@ -341,8 +403,8 @@ function audioToObj(t) {
 }
 
 const AUDIO_CODECS = ['AC-3','E-AC-3','DTS','TrueHD','DTS-HD MA','AAC','OPUS','FLAC','MP3','PCM','Vorbis','Dolby Digital Plus'];
-const DUB_TYPES = ['Полный дубляж','Многоголосый','Двухголосый','Одноголосый','Авторский','Оригинал','Dub','Original'];
-const LANGUAGES = ['Russian','English','French','German','Spanish','Italian','Japanese','Chinese','Ukrainian','Polish','Korean'];
+const DUB_TYPES = ['Полный дубляж','Многоголосый','Двухголосый','Одноголосый','Авторский','Оригинал'];
+const LANGUAGES = ['Русский','Английский','Французкий','Немецкий','Испанский','Итальянский','Японский','Китайский','Украинский','Польский','Корейский'];
 
 function optionsHtml(list, current) {
   const arr = [...list];
@@ -500,6 +562,32 @@ $('#film-form')?.elements['poster']?.addEventListener('input', (e) => {
 });
 $('#film-form')?.elements['screenshots']?.addEventListener('input', (e) => {
   renderShotsPreview(e.target.value.split('\n').map(s => baseName(s)).filter(Boolean));
+});
+
+const NORM_LABELS = {
+  country: 'Страны',
+  genres: 'Жанры',
+  director: 'Режисcёры',
+  actors: 'Актёры'
+}
+
+// Кнопки нормализации списков
+$$('[data-norm]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const form = $('#film-form');
+    if (!form) return;
+    const key = btn.dataset.norm;
+    const el = form.elements[key];
+    if (!el) return;
+
+    const val = el.value;
+    if (key === 'country' || key === 'genres') {
+      el.value = normalizeCountryOrGenre(val);
+    } else if (key === 'director' || key === 'actors') {
+      el.value = normalizePeople(val);
+    }
+    toast('Нормализовано: ' + (NORM_LABELS[key] || key));
+  });
 });
 
 $('#btn-new')?.addEventListener('click', async () => {
