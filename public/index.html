@@ -68,6 +68,7 @@
           <h2 id="form-title">Редактирование</h2>
           <div class="form-actions">
             <button type="button" id="btn-preview" class="btn">Предпросмотр</button>
+            <button type="button" id="btn-export-nnm" class="btn">Экспорт NNM</button>
             <button type="button" id="btn-duplicate" class="btn">Дублировать</button>
             <button type="button" id="btn-delete" class="btn btn-danger">Удалить</button>
             <button type="submit" class="btn btn-accent">Сохранить</button>
@@ -108,6 +109,13 @@
               <button type="button" class="btn btn-mini" data-norm="country" title="Нормализовать список">Норм.</button>
             </div>
             <input name="country" class="input" required>
+          </div>
+          <div class="field">
+            <div class="field-head">
+              <span>Студии (через запятую)</span>
+              <button type="button" class="btn btn-mini" data-norm="studios" title="Нормализовать список">Норм.</button>
+            </div>
+            <input name="studios" class="input">
           </div>
           <div class="field">
             <div class="field-head">
@@ -222,10 +230,70 @@
         <div id="audio-list" class="audio-list"></div>
         <button type="button" id="btn-add-audio" class="btn">+ Дорожка</button>
 
+        <h3>Субтитры</h3>
+        <div id="subs-list" class="audio-list"></div>
+        <button type="button" id="btn-add-sub" class="btn">+ Субтитр</button>
+
         <h3>Трекеры</h3>
         <div class="grid-2">
           <label class="field"><span>rutracker</span><input name="rutracker" class="input"></label>
           <label class="field"><span>nnmclub</span><input name="nnmclub" class="input"></label>
+        </div>
+
+        <h3>Дополнительно (для экспорта NNM)</h3>
+
+        <div class="grid-2">
+          <label class="field"><span>Тип релиза</span>
+            <select name="releaseType" class="input">
+              <option value="">— не указано —</option>
+              <option value="BDRip">BDRip</option>
+              <option value="BDRemux">BDRemux</option>
+              <option value="WEB-DL">WEB-DL</option>
+              <option value="WEBRip">WEBRip</option>
+              <option value="HDRip">HDRip</option>
+              <option value="Remux">Remux</option>
+            </select>
+          </label>
+
+          <label class="field"><span>Возрастной рейтинг</span>
+            <select name="ageRating" class="input">
+              <option value="">— не указано —</option>
+              <option value="0+ (для любой зрительской аудитории)">0+ (для любой зрительской аудитории)</option>
+              <option value="6+ (зрителям, достигшим 6 лет)">6+ (зрителям, достигшим 6 лет)</option>
+              <option value="12+ (зрителям, достигшим 12 лет)">12+ (зрителям, достигшим 12 лет)</option>
+              <option value="16+ (зрителям, достигшим 16 лет)">16+ (зрителям, достигшим 16 лет)</option>
+              <option value="18+ (зрителям, достигшим 18 лет, запрещено для детей)">18+ (зрителям, достигшим 18 лет, запрещено для детей)</option>
+              <option value="этот продукт не был классифицирован">этот продукт не был классифицирован</option>
+            </select>
+          </label>
+
+          <label class="field"><span>Рейтинг MPAA</span>
+            <select name="mpaa" class="input">
+              <option value="">— не указано —</option>
+              <option value="G (нет возрастных ограничений)">G (нет возрастных ограничений)</option>
+              <option value="PG (рекомендуется присутствие родителей)">PG (рекомендуется присутствие родителей)</option>
+              <option value="PG-13 (детям до 13 лет просмотр нежелателен)">PG-13 (детям до 13 лет просмотр нежелателен)</option>
+              <option value="R (лицам до 17 лет обязательно присутствие взрослого)">R (лицам до 17 лет обязательно присутствие взрослого)</option>
+              <option value="NC-17 (лицам до 17 лет просмотр запрещен)">NC-17 (лицам до 17 лет просмотр запрещен)</option>
+              <option value="этот продукт не был классифицирован">этот продукт не был классифицирован</option>
+            </select>
+          </label>
+
+          <label class="field"><span>Kinopoisk ID</span><input name="kp" class="input" placeholder="463868"></label>
+          <label class="field"><span>IMDb ID</span><input name="imdb" class="input" placeholder="tt0848537"></label>
+          <label class="field"><span>Ссылка на семпл (sampleUrl)</span><input name="sampleUrl" class="input" placeholder="https://..."></label>
+          <label class="field"><span>Внешняя ссылка на постер (posterExternalUrl)</span><input name="posterExternalUrl" class="input" placeholder="https://..."></label>
+        </div>
+
+        <div class="field">
+          <span>Скриншоты для NNM (BB-коды [URL=...][img]...[/img][/URL])</span>
+          <textarea name="nnmScreenshots" class="input" rows="5" placeholder="[URL=https://imageban.ru/show/...][img]https://i3.imageban.ru/thumbs/...png[/img][/URL] ..."></textarea>
+          <div id="nnm-shots-preview" class="shots-preview"></div>
+        </div>
+
+        <div class="field">
+          <span>MediaInfo (вставляется в [spoiler=MediaInfo:][pre]...[/pre][/spoiler])</span>
+          <textarea name="mediaInfo" class="input" rows="8" placeholder="General&#10;Format : Matroska&#10;..."></textarea>
         </div>
       </form>
     </div>

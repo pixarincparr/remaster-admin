@@ -93,23 +93,28 @@ function normalizePeople(str) {
 
 const NORM_LABELS = {
   country: 'Страны',
+  studios: 'Студии',
   genres: 'Жанры',
   director: 'Режиссёры',
   actors: 'Актёры',
 };
 
-// ── Маска продолжительности ЧЧ:ММ:СС ──────────────────────────────────────
+// ── Автомаска продолжительности: ввод только цифр → ЧЧ:ММ:СС ─────────────
 function maskDurationInput(el) {
   if (!el) return;
+
   el.addEventListener('input', () => {
-    let v = String(el.value || '').replace(/[^\d:]/g, '');
-    if (v.length > 8) v = v.slice(0, 8);
-    el.value = v;
+    const digits = String(el.value || '').replace(/\D/g, '').slice(0, 6);
+    let out = '';
+    if (digits.length <= 2) out = digits;
+    else if (digits.length <= 4) out = digits.slice(0, 2) + ':' + digits.slice(2);
+    else out = digits.slice(0, 2) + ':' + digits.slice(2, 4) + ':' + digits.slice(4);
+    el.value = out;
   });
+
   el.addEventListener('blur', () => {
     const v = String(el.value || '').trim();
-    if (!v) return;
-    if (!/^\d{2}:\d{2}:\d{2}$/.test(v)) {
+    if (v && !/^\d{2}:\d{2}:\d{2}$/.test(v)) {
       toast('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
     }
   });
@@ -279,6 +284,40 @@ function renderShotsPreview(names) {
   });
 }
 
+function parseNnmShots(text) {
+  const s = String(text || '');
+  const items = [];
+  const re = /\[URL=([^\]]+)\]\s*\[(?:img|IMG)\]([^\[]+)\[\/(?:img|IMG)\]\s*\[\/URL\]/gi;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    items.push({ url: m[1].trim(), img: m[2].trim(), raw: m[0] });
+  }
+  return items;
+}
+
+function renderNnmShotsPreview(text) {
+  const wrap = $('#nnm-shots-preview');
+  if (!wrap) return;
+  const items = parseNnmShots(text);
+  if (!items.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = items.map((it, i) => `
+    <div class="thumb-wrap" data-nnm-shot-index="${i}" title="${esc(it.url)}">
+      <img src="${esc(it.img)}" alt="Кадр ${i + 1}" loading="lazy" onerror="this.style.opacity=.2">
+      <button type="button" class="thumb-remove" title="Удалить BB-код">✕</button>
+    </div>`).join('');
+  wrap.querySelectorAll('.thumb-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = +btn.closest('.thumb-wrap').dataset.nnmShotIndex;
+      const ta = $('#film-form')?.elements['nnmScreenshots'];
+      if (!ta) return;
+      const currentItems = parseNnmShots(ta.value);
+      currentItems.splice(idx, 1);
+      ta.value = currentItems.map(x => x.raw).join(' ');
+      renderNnmShotsPreview(ta.value);
+    });
+  });
+}
+
 function parseBitrate(value, fallbackUnit = 'Mbps') {
   if (value === null || value === undefined || String(value).trim() === '') {
     return { value: '', unit: fallbackUnit };
@@ -374,6 +413,28 @@ function fillForm(d) {
     if (el) el.value = Array.isArray(d[k]) ? d[k].join(', ') : '';
   });
 
+  ['releaseType','ageRating','mpaa'].forEach(k => {
+    const el = form.elements[k];
+    if (el) setSelectValue(el, d[k] ?? '');
+  });
+
+  ['kp','imdb','sampleUrl','posterExternalUrl'].forEach(k => {
+    const el = form.elements[k];
+    if (el) el.value = d[k] ?? '';
+  });
+
+  const studiosEl = form.elements['studios'];
+  if (studiosEl) studiosEl.value = Array.isArray(d.studios) ? d.studios.join(', ') : '';
+
+  const nnmShotsEl = form.elements['nnmScreenshots'];
+  if (nnmShotsEl) {
+    nnmShotsEl.value = d.nnmScreenshots || '';
+    renderNnmShotsPreview(nnmShotsEl.value);
+  }
+
+  const mediaInfoEl = form.elements['mediaInfo'];
+  if (mediaInfoEl) mediaInfoEl.value = d.mediaInfo || '';
+
   const sc = form.elements['screenshots'];
   if (sc) {
     sc.value = Array.isArray(d.screenshots) ? d.screenshots.map(baseName).join('\n') : '';
@@ -405,6 +466,7 @@ function fillForm(d) {
 
   form._audioWasArray = Array.isArray(d.audio?.[0]);
   renderAudio(d.audio || []);
+  renderSubs(d.subtitlesList || []);
 }
 
 function renderAudio(audio) {
@@ -424,7 +486,10 @@ function audioToObj(t) {
 
 const AUDIO_CODECS = ['AC-3','E-AC-3','DTS','TrueHD','DTS-HD MA','AAC','OPUS','FLAC','MP3','PCM','Vorbis','Dolby Digital Plus'];
 const DUB_TYPES = ['Полный дубляж','Многоголосый','Двухголосый','Одноголосый','Авторский','Оригинал','Dub','Original'];
-const LANGUAGES = ['Russian','English','French','German','Spanish','Italian','Japanese','Chinese','Ukrainian','Polish','Korean'];
+
+const LANGUAGES = ['Русский','Английский','Украинский','Французский','Немецкий','Испанский','Итальянский','Японский','Китайский','Польский','Корейский'];
+const SUB_LANGS = ['Русский','Английский','Украинский','Французский','Немецкий','Испанский','Итальянский','Японский','Китайский','Польский','Корейский'];
+const SUB_TYPES = ['Full','SDH','Forced','Signs & Songs','Commentary'];
 
 function optionsHtml(list, current) {
   const arr = [...list];
@@ -477,6 +542,38 @@ $('#btn-add-audio')?.addEventListener('click', () => {
   list.appendChild(audioRow({}, list.children.length));
 });
 
+function renderSubs(subs) {
+  const list = $('#subs-list');
+  if (!list) return;
+  list.innerHTML = '';
+  (subs || []).forEach((s, i) => list.appendChild(subRow(s, i)));
+}
+
+function subRow(sub, i) {
+  const s = (sub && typeof sub === 'object') ? sub : {};
+  const div = document.createElement('div');
+  div.className = 'audio-item';
+  div.dataset.subIndex = i;
+  div.innerHTML = `
+    <div class="audio-head"><span>Субтитр ${i + 1}</span><button type="button" class="btn btn-danger btn-remove-sub">Удалить</button></div>
+    <div class="grid-2">
+      <label class="field"><span>Язык субтитров</span>
+        <select class="input" data-s="language" required>${optionsHtml(SUB_LANGS, s.language)}</select>
+      </label>
+      <label class="field"><span>Тип</span>
+        <select class="input" data-s="type" required>${optionsHtml(SUB_TYPES, s.type)}</select>
+      </label>
+    </div>`;
+  div.querySelector('.btn-remove-sub')?.addEventListener('click', () => div.remove());
+  return div;
+}
+
+$('#btn-add-sub')?.addEventListener('click', () => {
+  const list = $('#subs-list');
+  if (!list) return;
+  list.appendChild(subRow({}, list.children.length));
+});
+
 function collectForm() {
   const form = $('#film-form');
   if (!form) return {};
@@ -500,6 +597,20 @@ function collectForm() {
     const el = form.elements[k];
     if (el) d[k] = el.value.split(',').map(s => s.trim()).filter(Boolean);
   });
+
+  const studiosEl = form.elements['studios'];
+  if (studiosEl) d.studios = studiosEl.value.split(',').map(s => s.trim()).filter(Boolean);
+
+  ['releaseType','ageRating','mpaa','kp','imdb','sampleUrl','posterExternalUrl'].forEach(k => {
+    const el = form.elements[k];
+    if (el) d[k] = el.value.trim();
+  });
+
+  const nnmShotsEl = form.elements['nnmScreenshots'];
+  if (nnmShotsEl) d.nnmScreenshots = nnmShotsEl.value.trim();
+
+  const mediaInfoEl = form.elements['mediaInfo'];
+  if (mediaInfoEl) d.mediaInfo = mediaInfoEl.value;
 
   const sc = form.elements['screenshots'];
   if (sc) d.screenshots = sc.value.split('\n').map(s => baseName(s)).filter(Boolean);
@@ -549,6 +660,13 @@ function collectForm() {
       ? [t.codec || '', t.bitrate ?? '', t.channels ?? '', t.dubType || '', t.dubStudio || '', t.language || '']
       : t);
 
+  const subRows = $$('#subs-list .audio-item');
+  d.subtitlesList = subRows.map(row => {
+    const s = {};
+    row.querySelectorAll('[data-s]').forEach(inp => { s[inp.dataset.s] = inp.value.trim(); });
+    return s;
+  }).filter(s => Object.values(s).some(v => v));
+
   return d;
 }
 
@@ -559,7 +677,6 @@ $('#film-form')?.addEventListener('submit', async (e) => {
   try {
     const d = collectForm();
 
-    // Проверка формата продолжительности
     if (d.duration && !/^\d{2}:\d{2}:\d{2}$/.test(d.duration)) {
       throw new Error('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
     }
@@ -594,8 +711,10 @@ $('#film-form')?.elements['poster']?.addEventListener('input', (e) => {
 $('#film-form')?.elements['screenshots']?.addEventListener('input', (e) => {
   renderShotsPreview(e.target.value.split('\n').map(s => baseName(s)).filter(Boolean));
 });
+$('#film-form')?.elements['nnmScreenshots']?.addEventListener('input', (e) => {
+  renderNnmShotsPreview(e.target.value);
+});
 
-// Кнопки нормализации списков
 $$('[data-norm]').forEach(btn => {
   btn.addEventListener('click', () => {
     const form = $('#film-form');
@@ -605,7 +724,7 @@ $$('[data-norm]').forEach(btn => {
     if (!el) return;
 
     const val = el.value;
-    if (key === 'country' || key === 'genres') {
+    if (key === 'country' || key === 'genres' || key === 'studios') {
       el.value = normalizeCountryOrGenre(val);
     } else if (key === 'director' || key === 'actors') {
       el.value = normalizePeople(val);
@@ -652,6 +771,28 @@ $('#btn-delete')?.addEventListener('click', async () => {
 $('#btn-preview')?.addEventListener('click', () => {
   if (!currentFile) return toast('Сначала откройте фильм');
   window.open(`/preview/film/${encodeURIComponent(currentFile)}`, '_blank');
+});
+
+$('#btn-export-nnm')?.addEventListener('click', async () => {
+  if (!currentData) return toast('Сначала откройте фильм');
+  try {
+    const r = await api('/api/export-nnm', {
+      method: 'POST',
+      body: JSON.stringify({ data: collectForm() }),
+    });
+    if (!r || !r.text) throw new Error('Пустой ответ');
+    try {
+      await navigator.clipboard.writeText(r.text);
+      toast('Текст NNM скопирован в буфер ✓');
+    } catch {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write('<pre style="white-space:pre-wrap;font:13px/1.4 monospace;">'
+          + r.text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</pre>');
+      }
+      toast('Текст NNM открыт в новом окне');
+    }
+  } catch (e) { toast('Ошибка экспорта: ' + e.message); }
 });
 
 async function uploadFiles(files) {

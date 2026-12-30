@@ -86,7 +86,6 @@ function moveFile(src, dest) {
   try { fs.unlinkSync(src); } catch (e) { /* не критично */ }
 }
 
-// Читает ширину/высоту PNG, JPEG, WEBP, GIF без внешних зависимостей
 function readImageSize(filePath) {
   try {
     const fd = fs.openSync(filePath, 'r');
@@ -457,6 +456,188 @@ app.post('/api/upload-news', (req, res) => {
   });
 });
 
+// ── Экспорт релиза NNM-Club ────────────────────────────────────────────────
+function buildNnmPost(movie) {
+  const t = movie;
+  const v = t.video || {};
+  const audio = Array.isArray(t.audio) ? t.audio : [];
+  const subsList = Array.isArray(t.subtitlesList) ? t.subtitlesList : [];
+  const shots = Array.isArray(t.screenshots) ? t.screenshots : [];
+
+  const qMap = {
+    'UHD 4K': '2160p',
+    'QHD 2K': '2160p',
+    'FHD 1080p': '1080p',
+    'HD 720p': '720p',
+    'SD 480p': '480p',
+  };
+  const qTag = qMap[t.quality] || '2160p';
+  const codecTag = /H\.?265|HEVC/i.test(v.codec || '') ? 'H.265'
+    : (/H\.?264|AVC/i.test(v.codec || '') ? 'H.264' : (v.codec || 'H.265'));
+
+  const shortQ = /2160/i.test(v.resolution || '') || qTag === '2160p' ? '4K'
+    : (qTag === '1080p' ? 'FHD' : qTag);
+
+  const hdr = v.hdr || 'SDR';
+  const bit = v.bitDepth || '10-bit';
+
+  const releaseType = t.releaseType || 'BDRip';
+  const studios = Array.isArray(t.studios) && t.studios.length ? t.studios.join(', ') : '';
+  const ageRating = t.ageRating || '';
+  const mpaa = t.mpaa || '';
+  const kp = t.kp || '';
+  const imdb = t.imdb || '';
+  const sampleUrl = t.sampleUrl || '';
+
+  const LANG_RU = {
+    'Русский': 'Русский', 'Английский': 'Английский', 'Украинский': 'Украинский',
+    'Французский': 'Французский', 'Немецкий': 'Немецкий', 'Испанский': 'Испанский',
+    'Итальянский': 'Итальянский', 'Японский': 'Японский', 'Китайский': 'Китайский',
+    'Польский': 'Польский', 'Корейский': 'Корейский',
+    Russian: 'Русский', English: 'Английский', Ukrainian: 'Украинский',
+    French: 'Французский', German: 'Немецкий', Spanish: 'Испанский',
+    Italian: 'Итальянский', Japanese: 'Японский', Chinese: 'Китайский',
+    Polish: 'Польский', Korean: 'Корейский',
+  };
+  const DUB_RU = {
+    'Dub': 'Дубляж', 'Полный дубляж': 'Дубляж',
+    'Многоголосый': 'Многоголосый', 'Двухголосый': 'Двухголосый',
+    'Одноголосый': 'Одноголосый', 'Авторский': 'Авторский',
+    'Оригинал': 'Оригинал', 'Original': 'Оригинал',
+  };
+
+  const normAudio = audio.map(raw => {
+    const a = Array.isArray(raw)
+      ? { codec: raw[0], bitrate: raw[1], channels: raw[2], dubType: raw[3], dubStudio: raw[4], language: raw[5] }
+      : (raw || {});
+    return {
+      codec: String(a.codec || '').trim(),
+      bitrate: String(a.bitrate || '').trim(),
+      channels: String(a.channels || '').trim(),
+      dubType: String(a.dubType || '').trim(),
+      dubStudio: String(a.dubStudio || '').trim(),
+      language: String(a.language || '').trim(),
+    };
+  });
+
+  let audioLanguages = Array.isArray(t.audioLanguages) ? t.audioLanguages.join(', ') : '';
+  if (!audioLanguages) {
+    const seen = new Set();
+    const langs = [];
+    normAudio.forEach(a => {
+      if (!a.language) return;
+      const ru = LANG_RU[a.language] || a.language;
+      if (!seen.has(ru)) { seen.add(ru); langs.push(ru); }
+    });
+    audioLanguages = langs.join(', ');
+  }
+
+  const groups = new Map();
+  normAudio.forEach(a => {
+    if (!a.dubType && !a.dubStudio) return;
+    const typeRaw = DUB_RU[a.dubType] || a.dubType || 'Перевод';
+    if (/^оригинал$/i.test(typeRaw) || /^original$/i.test(typeRaw)) return;
+
+    const typeRu = typeRaw[0].toUpperCase() + typeRaw.slice(1);
+    if (!groups.has(typeRu)) groups.set(typeRu, new Set());
+    if (a.dubStudio) groups.get(typeRu).add(a.dubStudio);
+  });
+  const translationParts = [];
+  groups.forEach((studiosSet, typeRu) => {
+    const list = [...studiosSet].join(', ');
+    translationParts.push(list ? `${typeRu} (${list})` : typeRu);
+  });
+  const translation = translationParts.join(', ');
+
+  const subLines = subsList.map(s => {
+    const langRaw = (s && s.language) || '';
+    const langRu = LANG_RU[langRaw] || langRaw;
+    const type = (s && s.type) || '';
+    if (!langRu && !type) return '';
+    return type ? `${langRu} (${type})` : langRu;
+  }).filter(Boolean);
+  const subtitlesStr = subLines.join(', ');
+
+  const audioLines = normAudio.map((a, i) => {
+    const langRu = LANG_RU[a.language] || a.language || '';
+    const dubRu = DUB_RU[a.dubType] || a.dubType || '';
+    let suffix = '';
+    const details = [];
+    if (dubRu) details.push(dubRu[0].toUpperCase() + dubRu.slice(1));
+    if (a.dubStudio) details.push(a.dubStudio);
+    if (details.length) suffix = ` (${details.join(', ')})`;
+
+    let line = `[b]Аудио ${i + 1}:[/b] ${a.codec}, ${a.channels} ch, ${a.bitrate} Kbps`;
+    if (langRu) line += ` - ${langRu}${suffix}`;
+    else if (suffix) line += ` -${suffix}`;
+    return line;
+  }).join('\n');
+
+  const remasterSuffix = t.remaster ? ' [handmade upscale AI]' : '';
+  const titleLine = `${t.titleRu} / ${t.title} (${t.year}) ${releaseType} [${codecTag}/${qTag}] [${shortQ}, ${hdr}, ${bit}]${remasterSuffix}`;
+
+  const countries = (t.country || []).join(', ');
+  const genres = (t.genres || []).join(', ');
+  const directors = (t.director || []).join(', ');
+  const actors = (t.actors || []).join(', ');
+
+  const nnmShots = String(t.nnmScreenshots || '').trim();
+  const shotLines = nnmShots
+    ? nnmShots
+    : (shots.length ? shots.map(s => `[URL=${s}][IMG]${s}[/IMG][/URL]`).join(' ') : '');
+
+  const posterSrc = t.posterExternalUrl || t.poster || '';
+
+  const ratingsBlock = [
+    `${kp ? `[kp]${kp}[/kp]` : ''}${imdb ? ` ${imdb ? `[imdb]${imdb}[/imdb]` : ''}` : ''}`.trim(),
+    ageRating ? `[size=11][b]Возраст:[/b] [color=#008000][b]${ageRating}[/b][/color][/size]` : '',
+    mpaa ? `[size=11][b]Рейтинг MPAA:[/b] [color=#006400][b]${mpaa}[/b][/color][/size]` : '',
+  ].filter(Boolean).join('\n');
+
+  const mediaInfo = String(t.mediaInfo || '').trim();
+  const mediaInfoBlock = mediaInfo
+    ? `\n\n[spoiler=MediaInfo:][pre]\n${mediaInfo}\n[/pre][/spoiler]`
+    : '';
+
+  return `${titleLine}
+
+[align=center][color=#006699][size=20][b] ${t.titleRu} / ${t.title} (${t.year}) ${releaseType} [${codecTag}/${qTag}] [/b][/size][/color][/align][hr]
+[poster=right]${posterSrc}[/poster]
+
+[b]Производство:[/b] ${countries}${studios ? ' / ' + studios : ''}
+[b]Жанр:[/b] ${genres.toLowerCase()}
+
+[b]Режиссер:[/b] ${directors}
+[b]Актёры:[/b] ${actors}
+
+[b]Описание:[/b]
+${t.description || ''}
+
+${ratingsBlock}
+
+[b]Релиз от:[/b] [color=#0000BF]pixarincparr[/color]
+
+[b]Продолжительность:[/b] ${t.duration || '00:00:00'}
+[b]Качество видео:[/b] ${releaseType}${sampleUrl ? ` [url=${sampleUrl}][simg]forum/images/channel/sample_light_nnm.png[/simg][/url]` : ''}
+${translation ? `[b]Перевод:[/b] ${translation}\n` : ''}${audioLanguages ? `[b]Язык озвучки:[/b] ${audioLanguages}\n` : ''}${subtitlesStr ? `[b]Субтитры:[/b] ${subtitlesStr}\n` : ''}
+[b]Видео:[/b] ${v.codec || ''}, ${v.resolution || ''}, ~${v.bitrate || ''}
+${audioLines}${mediaInfoBlock}
+
+[brc][center][b]Скриншоты:[/b][/center]
+[center]${shotLines}[/center]
+
+[center][url=https://nnmclub.to/?q=${encodeURIComponent(t.title || '')}+${t.year}&w=title][size=16][color=#800000][b]Все одноименные релизы в Клубе[/b][/color][/size][/url][/center]`;
+}
+
+app.post('/api/export-nnm', (req, res) => {
+  try {
+    const data = req.body && req.body.data ? req.body.data : req.body;
+    if (!data || typeof data !== 'object') return res.status(400).json({ error: 'Нет данных карточки' });
+    const text = buildNnmPost(data);
+    res.json({ text });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
 // ── Предпросмотр ───────────────────────────────────────────────────────────
 function previewShell(title, bodyHtml) {
   return `<!DOCTYPE html>
@@ -540,6 +721,7 @@ function previewFilmBody(movie) {
           <p class="video-block-title"><strong>Видео</strong></p>
           <p><strong>Разрешение:</strong> ${escHtml(v.resolution || '—')}</p>
           <p><strong>Цветовой диапазон:</strong> ${escHtml(v.hdr || '—')}</p>
+          <p><strong>Глубина цвета:</strong> ${escHtml(v.bitDepth || '—')}</p>
           <p><strong>Кодек:</strong> ${escHtml(v.codec || '—')}</p>
           <p><strong>Битрейт:</strong> ${escHtml(v.bitrate || '—')}</p>
         </div>
