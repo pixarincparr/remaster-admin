@@ -38,15 +38,12 @@ async function api(url, opts = {}) {
 }
 
 // ── Нормализация списков ──────────────────────────────────────────────────
-
-// Заглавная первая буква каждого слова (учитывает дефис: "луи-дрейфус" → "Луи-Дрейфус")
 function titleCaseWords(str) {
   return String(str || '')
     .toLowerCase()
     .replace(/(^|[\s\-–—])([a-zа-яё])/g, (m, sep, ch) => sep + ch.toUpperCase());
 }
 
-// Убирает дубли без учёта регистра
 function uniqCaseInsensitive(arr) {
   const seen = new Set();
   const out = [];
@@ -59,7 +56,6 @@ function uniqCaseInsensitive(arr) {
   return out;
 }
 
-// Страны/жанры: "сша япония" / "сша,япония" → "США, Япония"
 function normalizeCountryOrGenre(str) {
   const parts = String(str || '')
     .replace(/[;,]/g, ' ')
@@ -69,10 +65,6 @@ function normalizeCountryOrGenre(str) {
   return uniqCaseInsensitive(parts.map(titleCaseWords)).join(', ');
 }
 
-// Люди (режиссёры и актёры):
-// - если есть запятые/переносы — каждый элемент отдельно;
-// - если сплошная строка без разделителей — режем на пары слов (Имя Фамилия);
-// - всё соединяем через ", ".
 function normalizePeople(str) {
   const raw = String(str || '').trim();
   if (!raw) return '';
@@ -97,6 +89,30 @@ function normalizePeople(str) {
   });
 
   return uniqCaseInsensitive(formatted).join(', ');
+}
+
+const NORM_LABELS = {
+  country: 'Страны',
+  genres: 'Жанры',
+  director: 'Режиссёры',
+  actors: 'Актёры',
+};
+
+// ── Маска продолжительности ЧЧ:ММ:СС ──────────────────────────────────────
+function maskDurationInput(el) {
+  if (!el) return;
+  el.addEventListener('input', () => {
+    let v = String(el.value || '').replace(/[^\d:]/g, '');
+    if (v.length > 8) v = v.slice(0, 8);
+    el.value = v;
+  });
+  el.addEventListener('blur', () => {
+    const v = String(el.value || '').trim();
+    if (!v) return;
+    if (!/^\d{2}:\d{2}:\d{2}$/.test(v)) {
+      toast('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
+    }
+  });
 }
 
 // ── Тема ──────────────────────────────────────────────────────────────────
@@ -151,7 +167,7 @@ function imgUrl(name, folder) {
 
 function renderFilmList() {
   const q = ($('#f-search')?.value || '').toLowerCase().trim();
-  const rem = $('#f-remaster')?.value || 'true';
+  const rem = $('#f-remaster')?.value || 'false';
   const sort = $('#f-sort')?.value || 'id';
 
   let list = films.filter(f => {
@@ -344,6 +360,9 @@ function fillForm(d) {
     if (el) el.value = d[k] ?? '';
   });
 
+  const durEl = form.elements['duration'];
+  if (durEl) durEl.value = d.duration ?? '';
+
   const posterEl = form.elements['poster'];
   if (posterEl) posterEl.value = d.poster ? baseName(d.poster) : '';
   renderPosterPreview(posterEl ? posterEl.value : '');
@@ -373,6 +392,7 @@ function fillForm(d) {
   if (resHEl) resHEl.value = res.h;
 
   setSelectValue(form.elements['video.codec'], v.codec ?? '');
+  setSelectValue(form.elements['video.bitDepth'], v.bitDepth ?? '');
   setSelectValue(form.elements['video.colorSpace'], v.colorSpace ?? '');
 
   setHdrValues(v.hdr ?? '');
@@ -403,8 +423,8 @@ function audioToObj(t) {
 }
 
 const AUDIO_CODECS = ['AC-3','E-AC-3','DTS','TrueHD','DTS-HD MA','AAC','OPUS','FLAC','MP3','PCM','Vorbis','Dolby Digital Plus'];
-const DUB_TYPES = ['Полный дубляж','Многоголосый','Двухголосый','Одноголосый','Авторский','Оригинал'];
-const LANGUAGES = ['Русский','Английский','Французкий','Немецкий','Испанский','Итальянский','Японский','Китайский','Украинский','Польский','Корейский'];
+const DUB_TYPES = ['Полный дубляж','Многоголосый','Двухголосый','Одноголосый','Авторский','Оригинал','Dub','Original'];
+const LANGUAGES = ['Russian','English','French','German','Spanish','Italian','Japanese','Chinese','Ukrainian','Polish','Korean'];
 
 function optionsHtml(list, current) {
   const arr = [...list];
@@ -467,6 +487,9 @@ function collectForm() {
     if (el) d[k] = el.value.trim();
   });
 
+  const durEl = form.elements['duration'];
+  if (durEl) d.duration = durEl.value.trim();
+
   const posterEl = form.elements['poster'];
   if (posterEl) d.poster = baseName(posterEl.value);
 
@@ -494,6 +517,8 @@ function collectForm() {
 
   const codecEl = form.elements['video.codec'];
   if (codecEl) d.video.codec = codecEl.value;
+  const bdEl = form.elements['video.bitDepth'];
+  if (bdEl) d.video.bitDepth = bdEl.value;
   const csEl = form.elements['video.colorSpace'];
   if (csEl) d.video.colorSpace = csEl.value;
 
@@ -533,6 +558,12 @@ $('#film-form')?.addEventListener('submit', async (e) => {
   if (errEl) errEl.hidden = true;
   try {
     const d = collectForm();
+
+    // Проверка формата продолжительности
+    if (d.duration && !/^\d{2}:\d{2}:\d{2}$/.test(d.duration)) {
+      throw new Error('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
+    }
+
     const r = await api(`/api/films/${encodeURIComponent(currentFile)}`, {
       method: 'PUT',
       body: JSON.stringify(d),
@@ -563,13 +594,6 @@ $('#film-form')?.elements['poster']?.addEventListener('input', (e) => {
 $('#film-form')?.elements['screenshots']?.addEventListener('input', (e) => {
   renderShotsPreview(e.target.value.split('\n').map(s => baseName(s)).filter(Boolean));
 });
-
-const NORM_LABELS = {
-  country: 'Страны',
-  genres: 'Жанры',
-  director: 'Режисcёры',
-  actors: 'Актёры'
-}
 
 // Кнопки нормализации списков
 $$('[data-norm]').forEach(btn => {
@@ -905,6 +929,7 @@ $('#btn-upload-news-image')?.addEventListener('click', async () => {
 });
 
 // ── Старт ─────────────────────────────────────────────────────────────────
+maskDurationInput($('#film-form')?.elements['duration']);
 loadFilms();
 showTab('films');
 })();

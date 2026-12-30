@@ -88,6 +88,7 @@ textarea.input { resize: vertical; }
   color: var(--muted-2); font-size: 13px; font-weight: 700;
   flex: 0 0 16px !important;
 }
+.grid-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 
 .checks { display: flex; flex-wrap: wrap; gap: 14px; padding: 6px 0; }
 .check { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text); cursor: pointer; }

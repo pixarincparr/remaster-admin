@@ -30,7 +30,7 @@
         <div class="sidebar-filters">
           <select id="f-remaster" class="input">
             <option value="false">Библиотека</option>
-            <option value="true">Ремастеры</option>         
+            <option value="true">Ремастеры</option>
           </select>
           <select id="f-sort" class="input">
             <option value="id">По id</option>
@@ -79,6 +79,11 @@
         <div class="grid-2">
           <label class="field"><span>id (имя файла, можно оставить пустым — сформируется при сохранении)</span><input name="id" class="input" placeholder="A-Bugs-Life"></label>
           <label class="field"><span>Год</span><input name="year" type="number" min="1888" max="2100" class="input" required></label>
+          <label class="field"><span>Продолжительность (ЧЧ:ММ:СС)</span>
+            <input name="duration" class="input" placeholder="01:30:40" required
+                   pattern="\d{2}:\d{2}:\d{2}" maxlength="8"
+                   title="Формат ЧЧ:ММ:СС, например 01:30:40">
+          </label>
           <label class="field"><span>Название на русском</span><input name="titleRu" class="input" required></label>
           <label class="field"><span>Оригинальное название</span><input name="title" class="input" required></label>
           <label class="field"><span>Качество</span>
@@ -154,20 +159,30 @@
             </div>
           </div>
 
-          <label class="field"><span>Кодек</span>
-            <select name="video.codec" id="video-codec" class="input" required>
-              <option value="">— не указано —</option>
-              <option value="H.265 HEVC">H.265 HEVC</option>
-              <option value="H.264 AVC">H.264 AVC</option>
-              <option value="AV1">AV1</option>
-              <option value="VP9">VP9</option>
-              <option value="MPEG-2">MPEG-2</option>
-              <option value="VC-1">VC-1</option>
-              <option value="XviD">XviD</option>
-              <option value="DivX">DivX</option>
-              <option value="MPEG-4">MPEG-4</option>
-            </select>
-          </label>
+          <div class="grid-row">
+            <label class="field"><span>Кодек</span>
+              <select name="video.codec" id="video-codec" class="input" required>
+                <option value="">— не указано —</option>
+                <option value="H.265 HEVC">H.265 HEVC</option>
+                <option value="H.264 AVC">H.264 AVC</option>
+                <option value="AV1">AV1</option>
+                <option value="VP9">VP9</option>
+                <option value="MPEG-2">MPEG-2</option>
+                <option value="VC-1">VC-1</option>
+                <option value="XviD">XviD</option>
+                <option value="DivX">DivX</option>
+                <option value="MPEG-4">MPEG-4</option>
+              </select>
+            </label>
+            <label class="field"><span>Глубина цвета</span>
+              <select name="video.bitDepth" class="input">
+                <option value="">— не указано —</option>
+                <option value="8-bit">8 бит</option>
+                <option value="10-bit">10 бит</option>
+                <option value="12-bit">12 бит</option>
+              </select>
+            </label>
+          </div>
 
           <label class="field"><span>Битрейт</span>
             <div class="input-group">
