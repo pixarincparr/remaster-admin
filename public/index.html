@@ -69,6 +69,7 @@
           <div class="form-actions">
             <button type="button" id="btn-preview" class="btn">Предпросмотр</button>
             <button type="button" id="btn-export-nnm" class="btn">Экспорт NNM</button>
+            <button type="button" id="btn-export-rutracker" class="btn">Экспорт Rutracker</button>
             <button type="button" id="btn-duplicate" class="btn">Дублировать</button>
             <button type="button" id="btn-delete" class="btn btn-danger">Удалить</button>
             <button type="submit" class="btn btn-accent">Сохранить</button>
@@ -192,6 +193,24 @@
             </label>
           </div>
 
+          <label class="field"><span>Format profile</span>
+            <input name="video.formatProfile" class="input" placeholder="Main 10@L5@Main">
+          </label>
+
+          <label class="field"><span>Частота кадров (fps)</span>
+            <select name="video.frameRate" class="input">
+              <option value="">— не указано —</option>
+              <option value="23.976">23.976</option>
+              <option value="24">24</option>
+              <option value="25">25</option>
+              <option value="29.97">29.97</option>
+              <option value="30">30</option>
+              <option value="50">50</option>
+              <option value="59.94">59.94</option>
+              <option value="60">60</option>
+            </select>
+          </label>
+
           <label class="field"><span>Битрейт</span>
             <div class="input-group">
               <input name="video.bitrate.value" type="number" step="0.1" min="0" class="input" required>
@@ -240,7 +259,7 @@
           <label class="field"><span>nnmclub</span><input name="nnmclub" class="input"></label>
         </div>
 
-        <h3>Дополнительно (для экспорта NNM)</h3>
+        <h3>Дополнительно (для экспорта NNM / Rutracker)</h3>
 
         <div class="grid-2">
           <label class="field"><span>Тип релиза</span>
@@ -294,6 +313,33 @@
         <div class="field">
           <span>MediaInfo (вставляется в [spoiler=MediaInfo:][pre]...[/pre][/spoiler])</span>
           <textarea name="mediaInfo" class="input" rows="8" placeholder="General&#10;Format : Matroska&#10;..."></textarea>
+        </div>
+
+        <div id="remaster-block">
+          <div class="grid-2">
+            <label class="field"><span>Программа для масштабирования</span>
+              <input name="upscaleProgram" class="input" placeholder="Topaz Video AI 1.2">
+            </label>
+            <label class="field"><span>Исходник</span>
+              <input name="sourceInfo" class="input" placeholder="BDRemux 1080p из раздачи ...">
+            </label>
+            <label class="field"><span>Ссылка на исходник (URL)</span>
+              <input name="sourceUrl" class="input" placeholder="viewtopic.php?t=2449374 или https://...">
+            </label>
+            <label class="field"><span>Что сделано</span>
+              <input name="whatDone" class="input" placeholder="Масштабирован видеоряд с 1080p до 2160p, убран шум">
+            </label>
+
+            <div class="field">
+              <span>Сравнение с оригиналом (BB-коды для спойлера Rutracker)</span>
+              <textarea name="rutrackerCompareScreens" class="input" rows="5" placeholder="[URL=...][IMG]...[/IMG][/URL] ..."></textarea>
+            <div id="rutracker-compare-preview" class="shots-preview"></div>
+          </div>
+
+
+          </div>
+
+          
         </div>
       </form>
     </div>

@@ -94,18 +94,12 @@ function readImageSize(filePath) {
     fs.closeSync(fd);
     const b = buf.subarray(0, bytesRead);
 
-    // PNG
-    if (b.length >= 24 &&
-        b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) {
+    if (b.length >= 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4E && b[3] === 0x47) {
       return { width: b.readUInt32BE(16), height: b.readUInt32BE(20) };
     }
-
-    // GIF
     if (b.length >= 10 && b[0] === 0x47 && b[1] === 0x49 && b[2] === 0x46) {
       return { width: b.readUInt16LE(6), height: b.readUInt16LE(8) };
     }
-
-    // JPEG
     if (b.length >= 4 && b[0] === 0xFF && b[1] === 0xD8) {
       let i = 2;
       while (i + 9 < b.length) {
@@ -119,22 +113,14 @@ function readImageSize(filePath) {
         i += 2 + len;
       }
     }
-
-    // WEBP
-    if (b.length >= 30 &&
-        b.toString('ascii', 0, 4) === 'RIFF' &&
-        b.toString('ascii', 8, 12) === 'WEBP') {
+    if (b.length >= 30 && b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP') {
       const chunk = b.toString('ascii', 12, 16);
       if (chunk === 'VP8 ' && b.length >= 30) {
-        const w = b.readUInt16LE(26) & 0x3FFF;
-        const h = b.readUInt16LE(28) & 0x3FFF;
-        return { width: w, height: h };
+        return { width: b.readUInt16LE(26) & 0x3FFF, height: b.readUInt16LE(28) & 0x3FFF };
       }
       if (chunk === 'VP8L' && b.length >= 25) {
         const bits = b.readUInt32LE(21);
-        const w = (bits & 0x3FFF) + 1;
-        const h = ((bits >> 14) & 0x3FFF) + 1;
-        return { width: w, height: h };
+        return { width: (bits & 0x3FFF) + 1, height: ((bits >> 14) & 0x3FFF) + 1 };
       }
       if (chunk === 'VP8X' && b.length >= 30) {
         const w = 1 + (b[24] | (b[25] << 8) | (b[26] << 16));
@@ -456,57 +442,26 @@ app.post('/api/upload-news', (req, res) => {
   });
 });
 
-// ── Экспорт релиза NNM-Club ────────────────────────────────────────────────
-function buildNnmPost(movie) {
-  const t = movie;
-  const v = t.video || {};
-  const audio = Array.isArray(t.audio) ? t.audio : [];
-  const subsList = Array.isArray(t.subtitlesList) ? t.subtitlesList : [];
-  const shots = Array.isArray(t.screenshots) ? t.screenshots : [];
+// ── Общие словари ──────────────────────────────────────────────────────────
+const LANG_RU = {
+  'Русский': 'Русский', 'Английский': 'Английский', 'Украинский': 'Украинский',
+  'Французский': 'Французский', 'Немецкий': 'Немецкий', 'Испанский': 'Испанский',
+  'Итальянский': 'Итальянский', 'Японский': 'Японский', 'Китайский': 'Китайский',
+  'Польский': 'Польский', 'Корейский': 'Корейский',
+  Russian: 'Русский', English: 'Английский', Ukrainian: 'Украинский',
+  French: 'Французский', German: 'Немецкий', Spanish: 'Испанский',
+  Italian: 'Итальянский', Japanese: 'Японский', Chinese: 'Китайский',
+  Polish: 'Польский', Korean: 'Корейский',
+};
+const DUB_RU = {
+  'Dub': 'Дубляж', 'Полный дубляж': 'Дубляж',
+  'Многоголосый': 'Многоголосый', 'Двухголосый': 'Двухголосый',
+  'Одноголосый': 'Одноголосый', 'Авторский': 'Авторский',
+  'Оригинал': 'Оригинал', 'Original': 'Оригинал',
+};
 
-  const qMap = {
-    'UHD 4K': '2160p',
-    'QHD 2K': '2160p',
-    'FHD 1080p': '1080p',
-    'HD 720p': '720p',
-    'SD 480p': '480p',
-  };
-  const qTag = qMap[t.quality] || '2160p';
-  const codecTag = /H\.?265|HEVC/i.test(v.codec || '') ? 'H.265'
-    : (/H\.?264|AVC/i.test(v.codec || '') ? 'H.264' : (v.codec || 'H.265'));
-
-  const shortQ = /2160/i.test(v.resolution || '') || qTag === '2160p' ? '4K'
-    : (qTag === '1080p' ? 'FHD' : qTag);
-
-  const hdr = v.hdr || 'SDR';
-  const bit = v.bitDepth || '10-bit';
-
-  const releaseType = t.releaseType || 'BDRip';
-  const studios = Array.isArray(t.studios) && t.studios.length ? t.studios.join(', ') : '';
-  const ageRating = t.ageRating || '';
-  const mpaa = t.mpaa || '';
-  const kp = t.kp || '';
-  const imdb = t.imdb || '';
-  const sampleUrl = t.sampleUrl || '';
-
-  const LANG_RU = {
-    'Русский': 'Русский', 'Английский': 'Английский', 'Украинский': 'Украинский',
-    'Французский': 'Французский', 'Немецкий': 'Немецкий', 'Испанский': 'Испанский',
-    'Итальянский': 'Итальянский', 'Японский': 'Японский', 'Китайский': 'Китайский',
-    'Польский': 'Польский', 'Корейский': 'Корейский',
-    Russian: 'Русский', English: 'Английский', Ukrainian: 'Украинский',
-    French: 'Французский', German: 'Немецкий', Spanish: 'Испанский',
-    Italian: 'Итальянский', Japanese: 'Японский', Chinese: 'Китайский',
-    Polish: 'Польский', Korean: 'Корейский',
-  };
-  const DUB_RU = {
-    'Dub': 'Дубляж', 'Полный дубляж': 'Дубляж',
-    'Многоголосый': 'Многоголосый', 'Двухголосый': 'Двухголосый',
-    'Одноголосый': 'Одноголосый', 'Авторский': 'Авторский',
-    'Оригинал': 'Оригинал', 'Original': 'Оригинал',
-  };
-
-  const normAudio = audio.map(raw => {
+function normalizeAudioList(audio) {
+  return (Array.isArray(audio) ? audio : []).map(raw => {
     const a = Array.isArray(raw)
       ? { codec: raw[0], bitrate: raw[1], channels: raw[2], dubType: raw[3], dubStudio: raw[4], language: raw[5] }
       : (raw || {});
@@ -519,6 +474,63 @@ function buildNnmPost(movie) {
       language: String(a.language || '').trim(),
     };
   });
+}
+
+function calcAspectRatio(resolution) {
+  const m = String(resolution || '').match(/^(\d+)\s*[x×]\s*(\d+)$/i);
+  if (!m) return '';
+  const w = parseInt(m[1], 10), h = parseInt(m[2], 10);
+  if (!w || !h) return '';
+  const ratio = w / h;
+  const standards = [
+    [2.39, '2.39:1'], [2.35, '2.35:1'], [2.00, '2.00:1'],
+    [1.85, '1.85:1'], [1.78, '16:9'], [1.66, '1.66:1'],
+    [1.33, '4:3'],
+  ];
+  for (const [r, label] of standards) {
+    if (Math.abs(ratio - r) < 0.03) return label;
+  }
+  const gcd = (a, b) => (b ? gcd(b, a % b) : a);
+  const g = gcd(w, h);
+  return `${w / g}:${h / g}`;
+}
+
+function calcKbpsAvg(bitrate) {
+  const s = String(bitrate || '').trim();
+  const m = s.match(/^([\d.,]+)\s*([A-Za-z]+)?/);
+  if (!m) return '';
+  const num = parseFloat(m[1].replace(',', '.'));
+  const unit = (m[2] || '').toLowerCase();
+  if (!Number.isFinite(num)) return '';
+  if (unit === 'mbps' || unit === 'm') return `${Math.round(num * 1000)} kbps avg`;
+  if (unit === 'kbps' || unit === 'k') return `${Math.round(num)} kbps avg`;
+  return `${Math.round(num)} kbps avg`;
+}
+
+// ── Экспорт релиза NNM-Club ────────────────────────────────────────────────
+function buildNnmPost(movie) {
+  const t = movie;
+  const v = t.video || {};
+  const normAudio = normalizeAudioList(t.audio);
+  const subsList = Array.isArray(t.subtitlesList) ? t.subtitlesList : [];
+  const shots = Array.isArray(t.screenshots) ? t.screenshots : [];
+
+  const qMap = { 'UHD 4K': '2160p', 'QHD 2K': '2160p', 'FHD 1080p': '1080p', 'HD 720p': '720p', 'SD 480p': '480p' };
+  const qTag = qMap[t.quality] || '2160p';
+  const codecTag = /H\.?265|HEVC/i.test(v.codec || '') ? 'H.265'
+    : (/H\.?264|AVC/i.test(v.codec || '') ? 'H.264' : (v.codec || 'H.265'));
+  const shortQ = /2160/i.test(v.resolution || '') || qTag === '2160p' ? '4K'
+    : (qTag === '1080p' ? 'FHD' : qTag);
+  const hdr = v.hdr || 'SDR';
+  const bit = v.bitDepth || '10-bit';
+
+  const releaseType = t.releaseType || 'BDRip';
+  const studios = Array.isArray(t.studios) && t.studios.length ? t.studios.join(', ') : '';
+  const ageRating = t.ageRating || '';
+  const mpaa = t.mpaa || '';
+  const kp = t.kp || '';
+  const imdb = t.imdb || '';
+  const sampleUrl = t.sampleUrl || '';
 
   let audioLanguages = Array.isArray(t.audioLanguages) ? t.audioLanguages.join(', ') : '';
   if (!audioLanguages) {
@@ -537,7 +549,6 @@ function buildNnmPost(movie) {
     if (!a.dubType && !a.dubStudio) return;
     const typeRaw = DUB_RU[a.dubType] || a.dubType || 'Перевод';
     if (/^оригинал$/i.test(typeRaw) || /^original$/i.test(typeRaw)) return;
-
     const typeRu = typeRaw[0].toUpperCase() + typeRaw.slice(1);
     if (!groups.has(typeRu)) groups.set(typeRu, new Set());
     if (a.dubStudio) groups.get(typeRu).add(a.dubStudio);
@@ -626,11 +637,160 @@ ${audioLines}${mediaInfoBlock}
 [brc][center][b]Скриншоты:[/b][/center]
 [center]${shotLines}[/center]
 
-[center][url=https://nnmclub.to/?q=${encodeURIComponent(t.title || '')}+${t.year}&w=title][size=16][color=#800000][b]Все одноименные релизы в Клубе[/b][/color][/size][/url][/center]
+[center][url=https://nnmclub.to/?q=${encodeURIComponent(t.title || '')}+${t.year}&w=title][size=16][color=#800000][b]Все одноименные релизы в Клубе[/b][/color][/size][/url][/center]`;
+}
 
-[size=11][b]Время раздачи:[/b] 8:30 до 21:00 (минимум до появления первых 3-5 скачавших, но будут на раздаче максимально долго как смогу)[/size]
+// ── Экспорт релиза Rutracker ───────────────────────────────────────────────
+function buildRutrackerPost(movie) {
+  const t = movie;
+  const v = t.video || {};
+  const normAudio = normalizeAudioList(t.audio);
+  const subsList = Array.isArray(t.subtitlesList) ? t.subtitlesList : [];
 
-`;
+  const qMap = { 'UHD 4K': '2160p', 'QHD 2K': '2160p', 'FHD 1080p': '1080p', 'HD 720p': '720p', 'SD 480p': '480p' };
+  const qTag = qMap[t.quality] || '2160p';
+
+  const countries = (t.country || []).join(', ');
+  const studios = Array.isArray(t.studios) && t.studios.length ? t.studios.join(', ') : '';
+  const genres = (t.genres || []).join(', ');
+  const directors = (t.director || []).join(', ');
+  const actors = (t.actors || []).join(', ');
+
+  const posterSrc = t.posterExternalUrl || t.poster || '';
+  const posterBlock = posterSrc ? `[img=right]${posterSrc}[/img]` : '';
+
+  // Перевод
+  const translationMap = {
+    'Dub': 'Профессиональный (дублированный)',
+    'Полный дубляж': 'Профессиональный (дублированный)',
+    'Многоголосый': 'Профессиональный (многоголосый закадровый)',
+    'Двухголосый': 'Профессиональный (двухголосый закадровый)',
+    'Одноголосый': 'Профессиональный (одноголосый закадровый)',
+    'Авторский': 'Авторский (одноголосый закадровый)',
+    'Оригинал': 'Оригинал',
+    'Original': 'Оригинал',
+  };
+  const rusTranslations = [];
+  const origLangs = [];
+  normAudio.forEach(a => {
+    const isRus = /^русск/i.test(a.language);
+    const isOrig = /оригинал/i.test(a.dubType || '') || /original/i.test(a.dubType || '');
+    if (isOrig && !isRus) {
+      if (a.language) origLangs.push(LANG_RU[a.language] || a.language);
+      return;
+    }
+    if (isRus || a.dubType) {
+      const tr = translationMap[a.dubType] || a.dubType || '';
+      if (tr) rusTranslations.push(a.dubStudio ? `${tr} ${a.dubStudio}` : tr);
+    }
+  });
+  const translationStr = [...new Set(rusTranslations)].join(', ') || '—';
+  const origAudioStr = [...new Set(origLangs)].join(', ');
+
+  // Субтитры
+  const subLangs = [];
+  subsList.forEach(s => {
+    const lang = s && s.language ? (LANG_RU[s.language] || s.language) : '';
+    if (lang) subLangs.push(lang);
+  });
+  const subsStr = [...new Set(subLangs)].join(', ');
+  const subsLine = `[b]Субтитры[/b]: ${subsStr || 'Отсутствуют'}\n`;
+
+  // Видео
+  const codecStr = v.codec || '';
+  const formatProfileStr = v.formatProfile ? ` ${v.formatProfile}` : '';
+  const resStr = v.resolution || '';
+  const aspectStr = calcAspectRatio(v.resolution);
+  const fpsStr = v.frameRate ? `${v.frameRate} fps` : '';
+  const bitrateStr = calcKbpsAvg(v.bitrate);
+
+  const videoParts = [];
+  if (codecStr || formatProfileStr) {
+    videoParts.push(`${codecStr}${formatProfileStr}`.trim());
+  }
+  if (resStr) videoParts.push(resStr);
+  if (aspectStr) videoParts.push(aspectStr);
+  if (fpsStr) videoParts.push(fpsStr);
+  if (bitrateStr) videoParts.push(`~${bitrateStr}`);
+  const videoLine = videoParts.join(', ');
+
+  // Аудио
+  const audioItems = normAudio.map(a => {
+    const langRu = LANG_RU[a.language] || a.language || '';
+    const tr = translationMap[a.dubType] || a.dubType || '';
+    const parts = [];
+    if (langRu) parts.push(langRu);
+    if (a.codec) parts.push(a.codec);
+    if (a.channels) parts.push(`${a.channels} ch`);
+    if (a.bitrate) parts.push(`${a.bitrate} Kbps`);
+    let line = parts.join(', ');
+    if (tr || a.dubStudio) {
+      const tags = [tr, a.dubStudio].filter(Boolean).join(' - ');
+      line += ` | ${tags}`;
+    }
+    return line;
+  });
+
+  let audioLines;
+  if (audioItems.length === 1) {
+    audioLines = `[b]Аудио[/b]: ${audioItems[0]}`;
+  } else {
+    audioLines = audioItems.map((line, i) => `[b]Аудио ${i + 1}:[/b] ${line}`).join('\n');
+  }
+
+  const compareScreens = String(t.rutrackerCompareScreens || '').trim();
+  const mediaInfo = String(t.mediaInfo || '').trim();
+  const mediaInfoSpoiler = mediaInfo ? `\n\n[spoiler="MediaInfo"]\n${mediaInfo}\n[/spoiler]` : '';
+  const nnmShots = String(t.nnmScreenshots || '').trim();
+  const shotsSpoiler = nnmShots ? `\n\n[spoiler="Скриншоты"]\n${nnmShots}\n[/spoiler]` : '';
+  const compareSpoiler = compareScreens ? `\n\n[spoiler="Сравнение с оригиналом"]\n${compareScreens}\n[/spoiler]` : '';
+
+  // Качество
+  const releaseBase = t.releaseType || 'BDRip';
+  const aiTag = t.remaster ? ' AI Upscale' : '';
+  const qualityLine = `${releaseBase}${aiTag} ${qTag}`;
+
+  const upscaleProgram = t.upscaleProgram || '';
+  const sourceInfo = t.sourceInfo || '';
+  const sourceUrl = String(t.sourceUrl || '').trim();
+  const whatDone = t.whatDone || '';
+
+  const sourceLine = sourceInfo
+    ? `[b]Исходник[/b]: ${sourceInfo}${sourceUrl ? ` [url=${sourceUrl}]ссылка[/url]` : ''}\n`
+    : (sourceUrl ? `[b]Исходник[/b]: [url=${sourceUrl}]ссылка[/url]\n` : '');
+
+  return `[size=24]${t.titleRu} / ${t.title}[/size]
+${posterBlock}
+
+[b]Год выпуска[/b]: ${t.year}
+[b]Страна[/b]: ${countries}
+[b]Студия[/b]: ${studios}
+[b]Жанр[/b]: ${genres.toLowerCase()}
+[b]Продолжительность[/b]: ${t.duration || '00:00:00'}
+
+[b]Перевод[/b]: ${translationStr}
+${origAudioStr ? `[b]Оригинальная аудиодорожка[/b]: ${origAudioStr}\n` : ''}${subsLine}
+[hr]
+
+[b]Режиссёр[/b]: ${directors}
+[b]Роли озвучивали[/b]: ${actors}
+
+[hr]
+
+[b]Описание[/b]: ${t.description || ''}
+
+${t.kp ? `[url=http://www.kinopoisk.ru/level/1/film/${t.kp}/][img]http://www.kinopoisk.ru/rating/${t.kp}.gif[/img][/url] ` : ''}${t.imdb ? `[url=http://www.imdb.com/title/${t.imdb}/][img]https://static.rutracker.cc/pic/buttons/imdb.png[/img][/url] ` : ''}${t.sampleUrl ? `[url=${t.sampleUrl}][img]https://i7.imageban.ru/out/2026/10/01/7aab4d8b70098484df552e413e0bdf63.gif[/img][/url]` : ''}
+
+[hr]
+
+${upscaleProgram ? `[b]Программа для масштабирования:[/b] ${upscaleProgram}\n` : ''}[b]Качество[/b]: ${qualityLine}
+${sourceLine}${whatDone ? `[b]Что сделано[/b]: ${whatDone}\n` : ''}
+[hr]
+
+[b]Контейнер[/b]: MKV
+
+[b]Видео[/b]: ${videoLine}
+${audioLines}${mediaInfoSpoiler}${shotsSpoiler}${compareSpoiler}`;
 }
 
 app.post('/api/export-nnm', (req, res) => {
@@ -638,6 +798,15 @@ app.post('/api/export-nnm', (req, res) => {
     const data = req.body && req.body.data ? req.body.data : req.body;
     if (!data || typeof data !== 'object') return res.status(400).json({ error: 'Нет данных карточки' });
     const text = buildNnmPost(data);
+    res.json({ text });
+  } catch (e) { res.status(500).json({ error: e.message }); }
+});
+
+app.post('/api/export-rutracker', (req, res) => {
+  try {
+    const data = req.body && req.body.data ? req.body.data : req.body;
+    if (!data || typeof data !== 'object') return res.status(400).json({ error: 'Нет данных карточки' });
+    const text = buildRutrackerPost(data);
     res.json({ text });
   } catch (e) { res.status(500).json({ error: e.message }); }
 });
@@ -727,6 +896,8 @@ function previewFilmBody(movie) {
           <p><strong>Цветовой диапазон:</strong> ${escHtml(v.hdr || '—')}</p>
           <p><strong>Глубина цвета:</strong> ${escHtml(v.bitDepth || '—')}</p>
           <p><strong>Кодек:</strong> ${escHtml(v.codec || '—')}</p>
+          <p><strong>Format profile:</strong> ${escHtml(v.formatProfile || '—')}</p>
+          <p><strong>Частота кадров:</strong> ${escHtml(v.frameRate ? v.frameRate + ' fps' : '—')}</p>
           <p><strong>Битрейт:</strong> ${escHtml(v.bitrate || '—')}</p>
         </div>
         <div>

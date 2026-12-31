@@ -99,7 +99,7 @@ const NORM_LABELS = {
   actors: 'Актёры',
 };
 
-// ── Автомаска продолжительности: ввод только цифр → ЧЧ:ММ:СС ─────────────
+// ── Автомаска продолжительности ───────────────────────────────────────────
 function maskDurationInput(el) {
   if (!el) return;
 
@@ -118,6 +118,15 @@ function maskDurationInput(el) {
       toast('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
     }
   });
+}
+
+// ── Показ/скрытие блока ремастера ─────────────────────────────────────────
+function toggleRemasterBlock() {
+  const form = $('#film-form');
+  const block = $('#remaster-block');
+  const rm = form?.elements['remaster'];
+  if (!block || !rm) return;
+  block.style.display = rm.checked ? '' : 'none';
 }
 
 // ── Тема ──────────────────────────────────────────────────────────────────
@@ -295,8 +304,7 @@ function parseNnmShots(text) {
   return items;
 }
 
-function renderNnmShotsPreview(text) {
-  const wrap = $('#nnm-shots-preview');
+function renderNnmShotsPreviewInto(text, wrap) {
   if (!wrap) return;
   const items = parseNnmShots(text);
   if (!items.length) { wrap.innerHTML = ''; return; }
@@ -313,7 +321,29 @@ function renderNnmShotsPreview(text) {
       const currentItems = parseNnmShots(ta.value);
       currentItems.splice(idx, 1);
       ta.value = currentItems.map(x => x.raw).join(' ');
-      renderNnmShotsPreview(ta.value);
+      renderNnmShotsPreviewInto(ta.value, wrap);
+    });
+  });
+}
+
+function renderRutrackerComparePreviewInto(text, wrap) {
+  if (!wrap) return;
+  const items = parseNnmShots(text);
+  if (!items.length) { wrap.innerHTML = ''; return; }
+  wrap.innerHTML = items.map((it, i) => `
+    <div class="thumb-wrap" data-compare-shot-index="${i}" title="${esc(it.url)}">
+      <img src="${esc(it.img)}" alt="Кадр ${i + 1}" loading="lazy" onerror="this.style.opacity=.2">
+      <button type="button" class="thumb-remove" title="Удалить BB-код">✕</button>
+    </div>`).join('');
+  wrap.querySelectorAll('.thumb-remove').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idx = +btn.closest('.thumb-wrap').dataset.compareShotIndex;
+      const ta = $('#film-form')?.elements['rutrackerCompareScreens'];
+      if (!ta) return;
+      const currentItems = parseNnmShots(ta.value);
+      currentItems.splice(idx, 1);
+      ta.value = currentItems.map(x => x.raw).join(' ');
+      renderRutrackerComparePreviewInto(ta.value, wrap);
     });
   });
 }
@@ -418,7 +448,7 @@ function fillForm(d) {
     if (el) setSelectValue(el, d[k] ?? '');
   });
 
-  ['kp','imdb','sampleUrl','posterExternalUrl'].forEach(k => {
+  ['kp','imdb','sampleUrl','posterExternalUrl','upscaleProgram','sourceInfo','sourceUrl','whatDone'].forEach(k => {
     const el = form.elements[k];
     if (el) el.value = d[k] ?? '';
   });
@@ -429,7 +459,13 @@ function fillForm(d) {
   const nnmShotsEl = form.elements['nnmScreenshots'];
   if (nnmShotsEl) {
     nnmShotsEl.value = d.nnmScreenshots || '';
-    renderNnmShotsPreview(nnmShotsEl.value);
+    renderNnmShotsPreviewInto(nnmShotsEl.value, $('#nnm-shots-preview'));
+  }
+
+  const compareEl = form.elements['rutrackerCompareScreens'];
+  if (compareEl) {
+    compareEl.value = d.rutrackerCompareScreens || '';
+    renderRutrackerComparePreviewInto(compareEl.value, $('#rutracker-compare-preview'));
   }
 
   const mediaInfoEl = form.elements['mediaInfo'];
@@ -455,6 +491,10 @@ function fillForm(d) {
   setSelectValue(form.elements['video.codec'], v.codec ?? '');
   setSelectValue(form.elements['video.bitDepth'], v.bitDepth ?? '');
   setSelectValue(form.elements['video.colorSpace'], v.colorSpace ?? '');
+  setSelectValue(form.elements['video.frameRate'], v.frameRate ?? '');
+
+  const fpEl = form.elements['video.formatProfile'];
+  if (fpEl) fpEl.value = v.formatProfile ?? '';
 
   setHdrValues(v.hdr ?? '');
 
@@ -467,6 +507,8 @@ function fillForm(d) {
   form._audioWasArray = Array.isArray(d.audio?.[0]);
   renderAudio(d.audio || []);
   renderSubs(d.subtitlesList || []);
+
+  toggleRemasterBlock();
 }
 
 function renderAudio(audio) {
@@ -601,13 +643,17 @@ function collectForm() {
   const studiosEl = form.elements['studios'];
   if (studiosEl) d.studios = studiosEl.value.split(',').map(s => s.trim()).filter(Boolean);
 
-  ['releaseType','ageRating','mpaa','kp','imdb','sampleUrl','posterExternalUrl'].forEach(k => {
+  ['releaseType','ageRating','mpaa','kp','imdb','sampleUrl','posterExternalUrl',
+   'upscaleProgram','sourceInfo','sourceUrl','whatDone'].forEach(k => {
     const el = form.elements[k];
     if (el) d[k] = el.value.trim();
   });
 
   const nnmShotsEl = form.elements['nnmScreenshots'];
   if (nnmShotsEl) d.nnmScreenshots = nnmShotsEl.value.trim();
+
+  const compareEl = form.elements['rutrackerCompareScreens'];
+  if (compareEl) d.rutrackerCompareScreens = compareEl.value.trim();
 
   const mediaInfoEl = form.elements['mediaInfo'];
   if (mediaInfoEl) d.mediaInfo = mediaInfoEl.value;
@@ -632,6 +678,10 @@ function collectForm() {
   if (bdEl) d.video.bitDepth = bdEl.value;
   const csEl = form.elements['video.colorSpace'];
   if (csEl) d.video.colorSpace = csEl.value;
+  const fpsEl = form.elements['video.frameRate'];
+  if (fpsEl) d.video.frameRate = fpsEl.value;
+  const fpEl = form.elements['video.formatProfile'];
+  if (fpEl) d.video.formatProfile = fpEl.value.trim();
 
   d.video.hdr = getHdrValues().join(', ');
 
@@ -712,8 +762,14 @@ $('#film-form')?.elements['screenshots']?.addEventListener('input', (e) => {
   renderShotsPreview(e.target.value.split('\n').map(s => baseName(s)).filter(Boolean));
 });
 $('#film-form')?.elements['nnmScreenshots']?.addEventListener('input', (e) => {
-  renderNnmShotsPreview(e.target.value);
+  renderNnmShotsPreviewInto(e.target.value, $('#nnm-shots-preview'));
 });
+$('#film-form')?.elements['rutrackerCompareScreens']?.addEventListener('input', (e) => {
+  renderRutrackerComparePreviewInto(e.target.value, $('#rutracker-compare-preview'));
+});
+
+// Переключение видимости блока ремастера
+$('#film-form')?.elements['remaster']?.addEventListener('change', toggleRemasterBlock);
 
 $$('[data-norm]').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -791,6 +847,28 @@ $('#btn-export-nnm')?.addEventListener('click', async () => {
           + r.text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</pre>');
       }
       toast('Текст NNM открыт в новом окне');
+    }
+  } catch (e) { toast('Ошибка экспорта: ' + e.message); }
+});
+
+$('#btn-export-rutracker')?.addEventListener('click', async () => {
+  if (!currentData) return toast('Сначала откройте фильм');
+  try {
+    const r = await api('/api/export-rutracker', {
+      method: 'POST',
+      body: JSON.stringify({ data: collectForm() }),
+    });
+    if (!r || !r.text) throw new Error('Пустой ответ');
+    try {
+      await navigator.clipboard.writeText(r.text);
+      toast('Текст Rutracker скопирован в буфер ✓');
+    } catch {
+      const win = window.open('', '_blank');
+      if (win) {
+        win.document.write('<pre style="white-space:pre-wrap;font:13px/1.4 monospace;">'
+          + r.text.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])) + '</pre>');
+      }
+      toast('Текст Rutracker открыт в новом окне');
     }
   } catch (e) { toast('Ошибка экспорта: ' + e.message); }
 });
