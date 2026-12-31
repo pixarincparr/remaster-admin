@@ -626,7 +626,11 @@ ${audioLines}${mediaInfoBlock}
 [brc][center][b]Скриншоты:[/b][/center]
 [center]${shotLines}[/center]
 
-[center][url=https://nnmclub.to/?q=${encodeURIComponent(t.title || '')}+${t.year}&w=title][size=16][color=#800000][b]Все одноименные релизы в Клубе[/b][/color][/size][/url][/center]`;
+[center][url=https://nnmclub.to/?q=${encodeURIComponent(t.title || '')}+${t.year}&w=title][size=16][color=#800000][b]Все одноименные релизы в Клубе[/b][/color][/size][/url][/center]
+
+[size=11][b]Время раздачи:[/b] 8:30 до 21:00 (минимум до появления первых 3-5 скачавших, но будут на раздаче максимально долго как смогу)[/size]
+
+`;
 }
 
 app.post('/api/export-nnm', (req, res) => {
