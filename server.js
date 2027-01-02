@@ -507,6 +507,48 @@ function calcKbpsAvg(bitrate) {
   return `${Math.round(num)} kbps avg`;
 }
 
+// Время раздачи: с / до (общий хвост всегда одинаковый). Используется только для NNM.
+function buildSeedTimeLine(t, wrap = true) {
+  const from = String(t.seedTimeFrom || '').trim();
+  const to = String(t.seedTimeTo || '').trim();
+
+  let text;
+  if (from && to) text = `${from} до ${to}`;
+  else if (from) text = `с ${from}`;
+  else if (to) text = `до ${to}`;
+  else text = '9:00 до 20:30';
+
+  text += ' (минимум до появления первых 3-5 скачавших)';
+
+  const line = `[b]Время раздачи:[/b] ${text}`;
+  return wrap ? `[size=11]${line}[/size]` : line;
+}
+
+// Заголовок для Rutracker
+function buildRutrackerTitle(t) {
+  const v = t.video || {};
+  const qMap = { 'UHD 4K': '2160p', 'QHD 2K': '2160p', 'FHD 1080p': '1080p', 'HD 720p': '720p', 'SD 480p': '480p' };
+  const qTag = qMap[t.quality] || '2160p';
+
+  const genres = (t.genres || []).map(g => String(g).toLowerCase()).filter(Boolean).join(', ');
+  const releaseBase = t.releaseType || 'BDRip';
+  const aiTag = t.remaster ? ' AI Upscale' : '';
+  const shortQ = /2160/i.test(v.resolution || '') || qTag === '2160p' ? '4K' : (qTag === '1080p' ? 'FHD' : qTag);
+  const hdr = v.hdr || 'SDR';
+
+  const parts = [];
+  if (t.year) parts.push(String(t.year));
+  if (genres) parts.push(genres);
+  if (releaseBase) parts.push(releaseBase);
+  parts.push(`${shortQ}${aiTag}`.trim());
+  if (hdr) parts.push(hdr);
+  if (qTag) parts.push(qTag);
+
+  const inside = parts.filter(Boolean).join(', ');
+  const left = [t.titleRu || '', t.title || ''].filter(Boolean).join(' / ');
+  return `${left} [${inside}]`;
+}
+
 // ── Экспорт релиза NNM-Club ────────────────────────────────────────────────
 function buildNnmPost(movie) {
   const t = movie;
@@ -639,8 +681,7 @@ ${audioLines}${mediaInfoBlock}
 
 [center][url=https://nnmclub.to/?q=${encodeURIComponent(t.title || '')}+${t.year}&w=title][size=16][color=#800000][b]Все одноименные релизы в Клубе[/b][/color][/size][/url][/center]
 
-[size=11][b]Время раздачи:[/b] 9:00 до 20:30 (минимум до появления первых 3-5 скачавших)[/size]
-`;
+${buildSeedTimeLine(t)}`;
 }
 
 // ── Экспорт релиза Rutracker ───────────────────────────────────────────────
@@ -662,7 +703,6 @@ function buildRutrackerPost(movie) {
   const posterSrc = t.posterExternalUrl || t.poster || '';
   const posterBlock = posterSrc ? `[img=right]${posterSrc}[/img]` : '';
 
-  // Перевод
   const translationMap = {
     'Dub': 'Профессиональный (дублированный)',
     'Полный дубляж': 'Профессиональный (дублированный)',
@@ -690,7 +730,6 @@ function buildRutrackerPost(movie) {
   const translationStr = [...new Set(rusTranslations)].join(', ') || '—';
   const origAudioStr = [...new Set(origLangs)].join(', ');
 
-  // Субтитры
   const subLangs = [];
   subsList.forEach(s => {
     const lang = s && s.language ? (LANG_RU[s.language] || s.language) : '';
@@ -699,7 +738,6 @@ function buildRutrackerPost(movie) {
   const subsStr = [...new Set(subLangs)].join(', ');
   const subsLine = `[b]Субтитры[/b]: ${subsStr || 'Отсутствуют'}\n`;
 
-  // Видео
   const codecStr = v.codec || '';
   const formatProfileStr = v.formatProfile ? ` ${v.formatProfile}` : '';
   const resStr = v.resolution || '';
@@ -717,7 +755,6 @@ function buildRutrackerPost(movie) {
   if (bitrateStr) videoParts.push(`~${bitrateStr}`);
   const videoLine = videoParts.join(', ');
 
-  // Аудио
   const audioItems = normAudio.map(a => {
     const langRu = LANG_RU[a.language] || a.language || '';
     const tr = translationMap[a.dubType] || a.dubType || '';
@@ -741,14 +778,33 @@ function buildRutrackerPost(movie) {
     audioLines = audioItems.map((line, i) => `[b]Аудио ${i + 1}:[/b] ${line}`).join('\n');
   }
 
-  const compareScreens = String(t.rutrackerCompareScreens || '').trim();
+  // Сравнение с оригиналом — по 2 картинки в строке: «картинка пробел картинка», затем перевод строки
+  const compareScreensRaw = String(t.rutrackerCompareScreens || '').trim();
+  const compareItems = [];
+  if (compareScreensRaw) {
+    const reCompare = /\[URL=[^\]]+\]\s*\[(?:IMG|img)\][^\[]+\[\/(?:IMG|img)\]\s*\[\/URL\]/gi;
+    let mm;
+    while ((mm = reCompare.exec(compareScreensRaw)) !== null) {
+      compareItems.push(mm[0]);
+    }
+  }
+
+  let compareSpoiler = '';
+  if (compareItems.length) {
+    const lines = [];
+    for (let i = 0; i < compareItems.length; i += 2) {
+      const left = compareItems[i] || '';
+      const right = compareItems[i + 1] || '';
+      lines.push(right ? `${left} ${right}` : left);
+    }
+    compareSpoiler = `\n\n[spoiler="Сравнение с оригиналом"]\n${lines.join('\n')}\n[/spoiler]`;
+  }
+
   const mediaInfo = String(t.mediaInfo || '').trim();
   const mediaInfoSpoiler = mediaInfo ? `\n\n[spoiler="MediaInfo"]\n${mediaInfo}\n[/spoiler]` : '';
   const nnmShots = String(t.nnmScreenshots || '').trim();
   const shotsSpoiler = nnmShots ? `\n\n[spoiler="Скриншоты"]\n${nnmShots}\n[/spoiler]` : '';
-  const compareSpoiler = compareScreens ? `\n\n[spoiler="Сравнение с оригиналом"]\n${compareScreens}\n[/spoiler]` : '';
 
-  // Качество
   const releaseBase = t.releaseType || 'BDRip';
   const aiTag = t.remaster ? ' AI Upscale' : '';
   const qualityLine = `${releaseBase}${aiTag} ${qTag}`;
@@ -762,7 +818,9 @@ function buildRutrackerPost(movie) {
     ? `[b]Исходник[/b]: ${sourceInfo}${sourceUrl ? ` [url=${sourceUrl}]ссылка[/url]` : ''}\n`
     : (sourceUrl ? `[b]Исходник[/b]: [url=${sourceUrl}]ссылка[/url]\n` : '');
 
-  return `[size=24]${t.titleRu} / ${t.title}[/size]
+  const rutrackerTitle = buildRutrackerTitle(t);
+
+  return `[size=24]${rutrackerTitle}[/size]
 ${posterBlock}
 
 [b]Год выпуска[/b]: ${t.year}

@@ -20,7 +20,6 @@
 
 <main class="layout">
   <aside class="sidebar">
-    <!-- СПИСОК ФИЛЬМОВ -->
     <div id="sidebar-films" class="sidebar-pane">
       <div class="sidebar-head">
         <input id="f-search" type="text" placeholder="Поиск по названию/id..." class="input">
@@ -43,7 +42,6 @@
       <div id="film-list" class="film-list"></div>
     </div>
 
-    <!-- СПИСОК НОВОСТЕЙ -->
     <div id="sidebar-news" class="sidebar-pane" style="display:none">
       <div class="sidebar-head">
         <input id="n-search" type="text" placeholder="Поиск новостей..." class="input">
@@ -57,7 +55,6 @@
   </aside>
 
   <section class="editor">
-    <!-- ФИЛЬМЫ -->
     <div id="pane-films">
       <div id="editor-empty" class="empty">
         <p>Выберите фильм слева или создайте новый.</p>
@@ -304,6 +301,15 @@
           <label class="field"><span>Внешняя ссылка на постер (posterExternalUrl)</span><input name="posterExternalUrl" class="input" placeholder="https://..."></label>
         </div>
 
+        <div class="grid-row">
+          <label class="field"><span>Время раздачи — с (ЧЧ:ММ)</span>
+            <input name="seedTimeFrom" class="input" placeholder="09:00" pattern="\d{2}:\d{2}" maxlength="5" title="Формат ЧЧ:ММ, например 09:00">
+          </label>
+          <label class="field"><span>Время раздачи — до (ЧЧ:ММ)</span>
+            <input name="seedTimeTo" class="input" placeholder="20:30" pattern="\d{2}:\d{2}" maxlength="5" title="Формат ЧЧ:ММ, например 20:30">
+          </label>
+        </div>
+
         <div class="field">
           <span>Скриншоты для NNM (BB-коды [URL=...][img]...[/img][/URL])</span>
           <textarea name="nnmScreenshots" class="input" rows="5" placeholder="[URL=https://imageban.ru/show/...][img]https://i3.imageban.ru/thumbs/...png[/img][/URL] ..."></textarea>
@@ -340,7 +346,6 @@
       </form>
     </div>
 
-    <!-- НОВОСТИ -->
     <div id="pane-news" style="display:none">
       <div id="news-editor-empty" class="empty">
         <p>Выберите новость слева или создайте новую.</p>

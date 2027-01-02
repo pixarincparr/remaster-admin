@@ -99,7 +99,7 @@ const NORM_LABELS = {
   actors: 'Актёры',
 };
 
-// ── Автомаска продолжительности ───────────────────────────────────────────
+// ── Автомаска продолжительности ЧЧ:ММ:СС ──────────────────────────────────
 function maskDurationInput(el) {
   if (!el) return;
 
@@ -116,6 +116,26 @@ function maskDurationInput(el) {
     const v = String(el.value || '').trim();
     if (v && !/^\d{2}:\d{2}:\d{2}$/.test(v)) {
       toast('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
+    }
+  });
+}
+
+// ── Автомаска времени ЧЧ:ММ (для времени раздачи) ─────────────────────────
+function maskTimeInput(el) {
+  if (!el) return;
+
+  el.addEventListener('input', () => {
+    const digits = String(el.value || '').replace(/\D/g, '').slice(0, 4);
+    let out = '';
+    if (digits.length <= 2) out = digits;
+    else out = digits.slice(0, 2) + ':' + digits.slice(2);
+    el.value = out;
+  });
+
+  el.addEventListener('blur', () => {
+    const v = String(el.value || '').trim();
+    if (v && !/^\d{2}:\d{2}$/.test(v)) {
+      toast('Время должно быть в формате ЧЧ:ММ (например 09:00)');
     }
   });
 }
@@ -448,7 +468,7 @@ function fillForm(d) {
     if (el) setSelectValue(el, d[k] ?? '');
   });
 
-  ['kp','imdb','sampleUrl','posterExternalUrl','upscaleProgram','sourceInfo','sourceUrl','whatDone'].forEach(k => {
+  ['kp','imdb','sampleUrl','posterExternalUrl','upscaleProgram','sourceInfo','sourceUrl','whatDone','seedTimeFrom','seedTimeTo'].forEach(k => {
     const el = form.elements[k];
     if (el) el.value = d[k] ?? '';
   });
@@ -644,7 +664,7 @@ function collectForm() {
   if (studiosEl) d.studios = studiosEl.value.split(',').map(s => s.trim()).filter(Boolean);
 
   ['releaseType','ageRating','mpaa','kp','imdb','sampleUrl','posterExternalUrl',
-   'upscaleProgram','sourceInfo','sourceUrl','whatDone'].forEach(k => {
+   'upscaleProgram','sourceInfo','sourceUrl','whatDone','seedTimeFrom','seedTimeTo'].forEach(k => {
     const el = form.elements[k];
     if (el) d[k] = el.value.trim();
   });
@@ -730,6 +750,12 @@ $('#film-form')?.addEventListener('submit', async (e) => {
     if (d.duration && !/^\d{2}:\d{2}:\d{2}$/.test(d.duration)) {
       throw new Error('Продолжительность должна быть в формате ЧЧ:ММ:СС (например 01:30:40)');
     }
+    if (d.seedTimeFrom && !/^\d{2}:\d{2}$/.test(d.seedTimeFrom)) {
+      throw new Error('Время раздачи «с» должно быть в формате ЧЧ:ММ (например 09:00)');
+    }
+    if (d.seedTimeTo && !/^\d{2}:\d{2}$/.test(d.seedTimeTo)) {
+      throw new Error('Время раздачи «до» должно быть в формате ЧЧ:ММ (например 20:30)');
+    }
 
     const r = await api(`/api/films/${encodeURIComponent(currentFile)}`, {
       method: 'PUT',
@@ -768,7 +794,6 @@ $('#film-form')?.elements['rutrackerCompareScreens']?.addEventListener('input', 
   renderRutrackerComparePreviewInto(e.target.value, $('#rutracker-compare-preview'));
 });
 
-// Переключение видимости блока ремастера
 $('#film-form')?.elements['remaster']?.addEventListener('change', toggleRemasterBlock);
 
 $$('[data-norm]').forEach(btn => {
@@ -1149,6 +1174,8 @@ $('#btn-upload-news-image')?.addEventListener('click', async () => {
 
 // ── Старт ─────────────────────────────────────────────────────────────────
 maskDurationInput($('#film-form')?.elements['duration']);
+maskTimeInput($('#film-form')?.elements['seedTimeFrom']);
+maskTimeInput($('#film-form')?.elements['seedTimeTo']);
 loadFilms();
 showTab('films');
 })();
